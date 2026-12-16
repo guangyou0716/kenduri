@@ -100,3 +100,60 @@ jobs:
             e2e/playwright-report/
             e2e/test-results/
           retention-days: 7
+
+  docker:
+    name: Docker image (build + smoke, no push)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # Made-up, test-only password for the throwaway demo container (not a secret).
+      KENDURI_HOST_PASSWORD: ci-docker-made-up-password
+    steps:
+      - uses: actions/checkout@v5
+      - name: build image (local only, nothing is pushed)
+        run: docker build -t kenduri:ci .
+      - name: image size
+        run: |
+          size="$(docker image inspect kenduri:ci --format '{{.Size}}')"
+          echo "image size: $size bytes ($((size / 1000000)) MB)" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: compose file is valid
+        run: docker compose config --quiet
+      - name: refuses to start without a host password
+        run: |
+          out="$(docker run --rm -e KENDURI_HOST_PASSWORD= kenduri:ci 2>&1 || true)"
+          echo "$out" | grep -q "set KENDURI_HOST_PASSWORD"
+      - name: smoke test the container
+        run: |
+          docker volume create kenduri-ci-data
+          docker run -d --name kenduri-ci -p 127.0.0.1:8097:8080 -v kenduri-ci-data:/data \
+            -e KENDURI_HOST_PASSWORD --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
+            kenduri:ci -seed
+          for i in $(seq 1 50); do curl -fsS http://127.0.0.1:8097/healthz && break; sleep 0.2; done
+          test "$(curl -sS -o /dev/null -w "%{http_code}" http://127.0.0.1:8097/healthz)" = 200
+          test "$(curl -sS -o /dev/null -w "%{http_code}" http://127.0.0.1:8097/login)" = 200
+          curl -sS -o /dev/null -w "%{http_code} %{redirect_url}" http://127.0.0.1:8097/ | grep -q "303 http://127.0.0.1:8097/login"
+          curl -fsS -c "$RUNNER_TEMP/jar" -o /dev/null --data-urlencode "password=$KENDURI_HOST_PASSWORD" http://127.0.0.1:8097/login
+          curl -fsS -b "$RUNNER_TEMP/jar" http://127.0.0.1:8097/ | grep -q "Majlis Perkahwinan"
+          link="$(docker exec kenduri-ci /kenduri -db /data/kenduri.db -links http://127.0.0.1:8097 | grep "Surau committee" | cut -f2)"
+          test "$(curl -sS -o /dev/null -w "%{http_code}" "$link")" = 200
+          curl -fsS -o /dev/null -X POST -d attending=no "$link"
+          curl -fsS "$link" | grep -q "not coming"
+          # The server process runs as the distroless nonroot user, never root.
+          test "$(docker inspect kenduri-ci --format '{{.Config.User}}')" = "65532:65532"
+          uid="$(ps -o uid= -p "$(docker inspect kenduri-ci --format '{{.State.Pid}}')" | tr -d ' ')"
+          echo "server uid: $uid"
+          test "$uid" = 65532
+          # Data is on the volume: a new container without -seed still has the reply.
+          docker rm -f kenduri-ci
+          docker run -d --name kenduri-ci -p 127.0.0.1:8097:8080 -v kenduri-ci-data:/data \
+            -e KENDURI_HOST_PASSWORD --read-only --tmpfs /tmp --cap-drop ALL kenduri:ci
+          for i in $(seq 1 50); do curl -fsS http://127.0.0.1:8097/healthz && break; sleep 0.2; done
+          curl -fsS "$link" | grep -q "not coming"
+      - name: container logs
+        if: always()
+        run: docker logs kenduri-ci || true
+      - name: stop
+        if: always()
+        run: |
+          docker rm -f kenduri-ci || true
+          docker volume rm kenduri-ci-data || true

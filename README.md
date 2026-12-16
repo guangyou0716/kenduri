@@ -107,6 +107,33 @@ go run ./cmd/kenduri -links http://127.0.0.1:8080   # name<TAB>guest link for ev
 
 Each link contains the household's secret invite code, so send it only to that household.
 
+## Run with Docker
+
+The `Dockerfile` builds a static binary (`CGO_ENABLED=0`, `-trimpath`) with a pinned Go image and copies it into
+`gcr.io/distroless/static-debian13:nonroot` (no shell, no package manager). The server runs as the non-root user
+`65532`, listens on port 8080 inside the container and keeps its SQLite database in the `/data` volume. The host
+password is passed in at run time; nothing secret is in the image.
+
+```sh
+export KENDURI_HOST_PASSWORD='pick-a-long-password'   # at least 12 characters
+docker compose up --build    # http://127.0.0.1:8080 with the made-up demo, data in the volume kenduri-data
+docker compose down          # stop; add -v to delete the data too
+```
+
+Or without Compose:
+
+```sh
+docker build -t kenduri .
+docker run --rm -p 127.0.0.1:8080:8080 -v kenduri-data:/data -e KENDURI_HOST_PASSWORD kenduri -seed
+docker run --rm -v kenduri-data:/data kenduri -links http://127.0.0.1:8080   # print guest links
+```
+
+Arguments after the image name are added to `-addr 0.0.0.0:8080 -db /data/kenduri.db`, and a repeated flag wins,
+so `-base-url https://your.domain` and `-secure-cookie` work the same way as above. The examples publish the port
+on `127.0.0.1` only; to let other machines reach it, put an HTTPS reverse proxy in front and pass `-secure-cookie`.
+The image has no `HEALTHCHECK` (distroless has no curl); probe `GET /healthz` from your orchestrator instead.
+CI builds the image (it is not pushed anywhere) and smoke-tests it read-only with all capabilities dropped.
+
 ## Develop
 
 ```sh
@@ -117,7 +144,9 @@ go test -race ./...
 ```
 
 CI runs all of the above, checks `go mod tidy`, builds a static binary and smoke-tests it (refuses to start without a host password, sign-in, dashboard, guest list and CSV, door page, a guest
-link from `-links`, a reply posted with curl).
+link from `-links`, a reply posted with curl). A `docker` job builds the image and checks that it refuses to start without a password, serves
+`/healthz`, the sign-in page, the dashboard and a guest link, runs as uid 65532, and keeps a reply in the volume
+across a new container.
 
 ### Browser tests (Playwright + axe)
 
