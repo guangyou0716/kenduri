@@ -1,16 +1,20 @@
-{{define "head"}}<!doctype html>
-<html lang="en">
+{{define "head"}}{{template "doc" (englishHead .)}}{{end}}
+{{define "doc"}}<!doctype html>
+<html lang="{{.Lang}}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{.}} · kenduri</title>
+<title>{{.Title}} · kenduri</title>
 <link rel="stylesheet" href="/static/app.css">
 </head>
 <body>
-<header class="top"><span class="brand">kenduri</span></header>
+<header class="top"><span class="brand">kenduri</span>{{with .Langs}}
+<nav class="langs" aria-label="{{$.LangNav}}">{{range .}}<a href="?lang={{.Code}}" lang="{{.Tag}}" hreflang="{{.Tag}}"{{if .Current}} aria-current="true"{{end}}>{{.Name}}</a>{{end}}</nav>{{end}}
+</header>
 <main>{{end}}
-{{define "foot"}}</main>
-<footer>Demo data is made up. kenduri is open source (MIT).</footer>
+{{define "foot"}}{{template "docfoot" "Demo data is made up. kenduri is open source (MIT)."}}{{end}}
+{{define "docfoot"}}</main>
+<footer>{{.}}</footer>
 </body>
 </html>{{end}}
 

@@ -48,6 +48,8 @@ var funcs = template.FuncMap{
 	"sideLabel": func(s rsvp.Side) string { return sideLabels[s] },
 	"pax":       paxText,
 	"plural":    plural,
+	// englishHead feeds the shared "doc" template on the English-only host pages.
+	"englishHead": englishHead,
 }
 
 func fmtMYT(t time.Time) string { return t.In(myt).Format("2 Jan 2006, 15:04") + " MYT" }

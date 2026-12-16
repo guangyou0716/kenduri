@@ -61,13 +61,24 @@ Early MVP: increments 1-3 of 4 and the first part of 4 (door check-in). Working 
   household is read, the limit checked and the count saved in one transaction; editing an invitation cannot lower
   its limit below the people already checked in, and removing it removes its check-in. Codes are not printed on
   the door page. Host-only with the CSRF token, like every host form.
+- The guest page (`/i/{code}`, including its errors and the not-found page) is in English, Bahasa Melayu and
+  Simplified Chinese. A small switcher at the top sets `?lang=en|ms|zh`, which is remembered in a cookie for a year;
+  without a choice the browser's `Accept-Language` decides, falling back to English. The page's `html lang` is
+  `en`, `ms` or `zh-Hans`, dates are written the local way (`Sabtu, 13 Mac 2027`, `2027年3月13日 星期六`), and the
+  form carries the language so the reply and its errors stay in it even without cookies. Messages live in a small
+  Go catalog (`internal/i18n`); a test fails if any language misses a key or a `{placeholder}`. Host pages are still
+  English only. Event, venue and session names are shown as the host typed them.
 
-Not built yet (planned): HTMX partial updates, EN/BM/中文. The server listens on `127.0.0.1` by default. To let other machines
+Not built yet (planned): HTMX partial updates, BM/中文 for the host pages. The server listens on `127.0.0.1` by default. To let other machines
 reach it, serve it over HTTPS (for example behind a reverse proxy) and pass `-secure-cookie`.
 
 | Host sign-in (phone) | Guest list (phone) | Edit invitation (phone) | Import preview (phone) |
 | :---: | :---: | :---: | :---: |
 | ![Host sign-in page with a wrong-password message](docs/login-mobile.png) | ![Guest list with counts, the add form and household cards](docs/guests-mobile.png) | ![Edit form with a separate remove section that needs a tick box](docs/edit-mobile.png) | ![Import preview with ready and skipped rows and the reason for each skipped row](docs/import-mobile.png) |
+
+| Guest page in Bahasa Melayu (phone) | Guest page in 中文 (phone) |
+| :---: | :---: |
+| ![Guest RSVP page in Bahasa Melayu with the language switcher](docs/guest-ms-mobile.png) | ![Guest RSVP page in Simplified Chinese with the language switcher](docs/guest-zh-mobile.png) |
 
 | Door check-in (phone) | After a check-in |
 | :---: | :---: |

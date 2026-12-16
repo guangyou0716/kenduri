@@ -12,7 +12,9 @@ const BIN = process.env.KENDURI_BIN || path.join(__dirname, '..', '.bin', 'kendu
 
 // Some steps answer 4xx on purpose (wrong password 422, stale import 409).
 // Chromium logs those as console errors; everything else fails the test.
-const EXPECTED_STATUS = /Failed to load resource: the server responded with a status of (409|422)/;
+// A test that opens a 404 page on purpose adds 404 with
+// test.use({ allowedStatuses: [404, 409, 422] }).
+const statusLog = (codes: number[]) => new RegExp(`Failed to load resource: the server responded with a status of (${codes.join('|')})`);
 
 type Server = {
   url: string;
@@ -45,7 +47,8 @@ async function waitHealthy(url: string, proc: ChildProcess, log: () => string) {
   throw new Error('kenduri did not become healthy:\n' + log());
 }
 
-export const test = base.extend<{ server: Server; consoleErrors: string[] }>({
+export const test = base.extend<{ server: Server; consoleErrors: string[]; allowedStatuses: number[] }>({
+  allowedStatuses: [[409, 422], { option: true }],
   server: async ({}, use) => {
     const dir = mkdtempSync(path.join(os.tmpdir(), 'kenduri-e2e-'));
     const db = path.join(dir, 'kenduri.db');
@@ -80,10 +83,11 @@ export const test = base.extend<{ server: Server; consoleErrors: string[] }>({
   },
   // Collects console errors and page errors; checked after every test.
   consoleErrors: [
-    async ({ page }, use) => {
+    async ({ page, allowedStatuses }, use) => {
+      const expected = statusLog(allowedStatuses);
       const errors: string[] = [];
       page.on('console', (m) => {
-        if (m.type() === 'error' && !EXPECTED_STATUS.test(m.text())) errors.push(m.text());
+        if (m.type() === 'error' && !expected.test(m.text())) errors.push(m.text());
       });
       page.on('pageerror', (e) => errors.push(String(e)));
       await use(errors);
@@ -96,7 +100,7 @@ export const test = base.extend<{ server: Server; consoleErrors: string[] }>({
 export { expect };
 
 // checkPage asserts: no axe violations, no horizontal scrolling, and touch
-// targets in <main> at least 44 px tall.
+// targets in <main> and the language switcher at least 44 px tall.
 export async function checkPage(page: Page, label: string) {
   const axe = await new AxeBuilder({ page }).analyze();
   expect(
@@ -108,7 +112,7 @@ export async function checkPage(page: Page, label: string) {
   const small = await page.evaluate(() =>
     [
       ...document.querySelectorAll(
-        'main a, main button, main input:not([type=hidden]):not([type=checkbox]):not([type=radio]), main select, main label.check',
+        'main a, main button, main input:not([type=hidden]):not([type=checkbox]):not([type=radio]), main select, main label.check, nav.langs a',
       ),
     ]
       .map((e) => [(e.textContent || '').trim().slice(0, 30) || (e as HTMLInputElement).name, Math.round(e.getBoundingClientRect().height)] as const)
