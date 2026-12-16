@@ -5,10 +5,12 @@ import (
 	"context"
 	"errors"
 	"flag"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -22,12 +24,44 @@ func main() {
 	addr := flag.String("addr", "127.0.0.1:8080", "listen address")
 	dbPath := flag.String("db", "kenduri.db", "SQLite database file")
 	doSeed := flag.Bool("seed", false, "load a made-up demo kenduri if the database is empty")
+	links := flag.String("links", "", "print each household's guest link using this base URL (e.g. http://127.0.0.1:8080) and exit")
 	flag.Parse()
 	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
+	if *links != "" {
+		if err := printLinks(*dbPath, *links); err != nil {
+			log.Error("links", "err", err)
+			os.Exit(1)
+		}
+		return
+	}
 	if err := run(*addr, *dbPath, *doSeed, log); err != nil {
 		log.Error("kenduri stopped", "err", err)
 		os.Exit(1)
 	}
+}
+
+// printLinks writes "name<TAB>link" for every household of the first event.
+// The links are secrets: share each one only with its household.
+func printLinks(dbPath, base string) error {
+	st, err := store.Open(dbPath)
+	if err != nil {
+		return err
+	}
+	defer st.Close()
+	ctx := context.Background()
+	e, err := st.FirstEvent(ctx)
+	if err != nil {
+		return err
+	}
+	hs, err := st.Households(ctx, e.ID)
+	if err != nil {
+		return err
+	}
+	base = strings.TrimRight(base, "/")
+	for _, h := range hs {
+		fmt.Printf("%s\t%s/i/%s\n", h.Name, base, h.Code)
+	}
+	return nil
 }
 
 func run(addr, dbPath string, doSeed bool, log *slog.Logger) error {

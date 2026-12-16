@@ -12,9 +12,13 @@ No payments, no cash gifts, no tracking. All names in the demo data are made up.
 
 ![Host dashboard with sessions, places left, attendance by side and households that have not replied](docs/dashboard.png)
 
+| Guest RSVP page (phone) | After replying |
+| :---: | :---: |
+| ![Guest page: attend yes/no, sessions with places left, number of people, note](docs/guest-mobile.png) | ![Thank-you notice and the current reply, which can still be changed](docs/guest-saved-mobile.png) |
+
 ## Status (honest)
 
-Early MVP, increment 1 of 4. Working now:
+Early MVP, increments 1-2 of 4. Working now:
 
 - Domain rules (`internal/rsvp`): sessions with capacity, households with a pax limit and side, reply checks
   (deadline in Malaysia time, pax range, session belongs to the event, places left), headcount summary,
@@ -23,8 +27,14 @@ Early MVP, increment 1 of 4. Working now:
   a reply is checked and saved in **one transaction** on a single connection, so concurrent replies cannot
   overbook. A test fires 60 replies at once at a 25-place session and checks exactly 12 households get in.
 - Read-only host dashboard (server-rendered `html/template`, strict CSP, no inline scripts or styles).
+- Guest RSVP page `/i/{code}` (no login, works without JavaScript): yes/no, session with places left (full
+  sessions disabled; a household's own booking counts as available to it), number of people up to the
+  invitation's limit, a note. Guests can change their answer until the deadline; after it the form is replaced by
+  a closed notice and late posts are refused. Errors keep what was typed (HTTP 422); success redirects (303) so a
+  refresh does not resubmit. A guest page never shows other households' names. Unknown codes get a plain 404.
+- `-links BASE_URL` prints each household's guest link for the host to send by WhatsApp.
 
-Not built yet (planned): guest RSVP page `/i/{code}` with HTMX, host sign-in and household editing, CSV
+Not built yet (planned): HTMX partial updates, host sign-in and household editing, CSV
 import/export for the caterer, door check-in, EN/BM/中文, Playwright e2e. **The dashboard has no sign-in yet**,
 so the server listens on `127.0.0.1` only by default. Do not expose it to the internet yet.
 
@@ -41,6 +51,12 @@ go run ./cmd/kenduri -db other.db   # another database file
 
 `-seed` loads a made-up wedding (dates relative to today) only if the database is empty.
 
+```sh
+go run ./cmd/kenduri -links http://127.0.0.1:8080   # name<TAB>guest link for every household
+```
+
+Each link contains the household's secret invite code, so send it only to that household.
+
 ## Develop
 
 ```sh
@@ -50,7 +66,8 @@ go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
 go test -race ./...
 ```
 
-CI runs all of the above, checks `go mod tidy`, builds a static binary and smoke-tests it.
+CI runs all of the above, checks `go mod tidy`, builds a static binary and smoke-tests it (dashboard, a guest
+link from `-links`, a reply posted with curl).
 
 ## Stack
 

@@ -35,4 +35,8 @@ jobs:
           ./bin/kenduri -db "$RUNNER_TEMP/smoke.db" -seed -addr 127.0.0.1:8099 &
           for i in $(seq 1 50); do curl -fsS http://127.0.0.1:8099/healthz && break; sleep 0.2; done
           curl -fsS http://127.0.0.1:8099/ | grep -q "Majlis Perkahwinan"
+          link="$(./bin/kenduri -db "$RUNNER_TEMP/smoke.db" -links http://127.0.0.1:8099 | grep "Surau committee" | cut -f2)"
+          curl -fsS "$link" | grep -q "Invitation for"
+          curl -fsS -o /dev/null -w "%{http_code}" -X POST -d attending=no "$link" | grep -q 303
+          curl -fsS "$link" | grep -q "not coming"
           kill %1

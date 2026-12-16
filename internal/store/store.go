@@ -294,6 +294,22 @@ func (s *Store) Replies(ctx context.Context, eventID int64) ([]rsvp.Reply, error
 	return out, rows.Err()
 }
 
+// Reply returns a household's current reply; ok is false when it has not replied.
+func (s *Store) Reply(ctx context.Context, householdID int64) (r rsvp.Reply, ok bool, err error) {
+	var updated string
+	err = s.db.QueryRowContext(ctx, `SELECT household_id, attending, pax, COALESCE(session_id, 0), note, updated_at
+		FROM replies WHERE household_id = ?`, householdID).
+		Scan(&r.HouseholdID, &r.Attending, &r.Pax, &r.SessionID, &r.Note, &updated)
+	if errors.Is(err, sql.ErrNoRows) {
+		return r, false, nil
+	}
+	if err != nil {
+		return r, false, err
+	}
+	r.UpdatedAt, err = parseTime(updated)
+	return r, err == nil, err
+}
+
 // SubmitReply records (or replaces) the reply of the household with the given
 // invite code. The capacity check and the write happen in one transaction.
 func (s *Store) SubmitReply(ctx context.Context, code string, r rsvp.Reply, now time.Time) (rsvp.Household, error) {
