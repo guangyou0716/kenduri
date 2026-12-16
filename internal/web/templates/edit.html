@@ -1,0 +1,30 @@
+{{template "head" "Edit invitation"}}
+{{template "hostnav" .CSRF}}
+<p class="g-links"><a href="/households#h{{.Row.Household.ID}}">← Back to guests</a></p>
+<h1>Edit invitation</h1>
+<p class="meta" data-testid="current">{{.Row.Household.Name}} · {{if eq .Row.Status "attending"}}coming, {{pax .Row.Reply.Pax}}{{else if eq .Row.Status "declined"}}not coming{{else}}not replied yet{{end}}</p>
+<p class="hint">The guest link stays the same, so you do not need to send it again.</p>
+
+{{with .Error}}<p class="notice err" role="alert" id="edit-error" data-testid="error">{{.}}</p>{{end}}
+<form method="post" action="/households/{{.Row.Household.ID}}" class="rsvp addform" novalidate>
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<div><label class="field" for="name">Household name</label>
+<input id="name" name="name" type="text" maxlength="80" required value="{{.Form.Name}}" autocomplete="off"{{if .Error}} aria-describedby="edit-error"{{end}}></div>
+<div><label class="field" for="side">Side</label>
+<select id="side" name="side">{{$cur := .Form.Side}}{{range .Sides}}<option value="{{.}}"{{if eq (print .) $cur}} selected{{end}}>{{sideLabel .}}</option>{{end}}</select></div>
+<div><label class="field" for="max_pax">Up to how many people</label>
+<input id="max_pax" name="max_pax" type="number" inputmode="numeric" min="1" max="{{.MaxPaxCap}}" required value="{{.Form.MaxPax}}"></div>
+<button type="submit">Save changes</button>
+</form>
+
+<section aria-labelledby="remove" class="danger-zone">
+<h2 id="remove">Remove this invitation</h2>
+<p>Their guest link stops working{{if ne .Row.Status "not replied"}} and their reply is deleted{{if eq .Row.Status "attending"}}, which frees {{pax .Row.Reply.Pax}}{{end}}{{end}}. This cannot be undone.</p>
+{{with .RemoveErr}}<p class="notice err" role="alert" id="remove-error" data-testid="remove-error">{{.}}</p>{{end}}
+<form method="post" action="/households/{{.Row.Household.ID}}/remove" novalidate>
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<label class="check"><input type="checkbox" name="confirm" value="yes"{{if .RemoveErr}} aria-describedby="remove-error"{{end}}> Yes, remove {{.Row.Household.Name}}</label>
+<button type="submit" class="danger">Remove invitation</button>
+</form>
+</section>
+{{template "foot"}}

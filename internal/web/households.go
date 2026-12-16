@@ -62,7 +62,7 @@ type householdsData struct {
 	CSRF      string
 	Form      householdForm
 	Error     string
-	Added     string
+	Notice    string
 	MaxPaxCap int
 	Sides     []rsvp.Side
 }
@@ -122,7 +122,12 @@ func (s *Server) renderHouseholds(w http.ResponseWriter, r *http.Request, status
 	base := s.baseURL(r)
 	d.Event, d.MaxPaxCap = e, rsvp.MaxPaxPerHousehold
 	d.Sides = []rsvp.Side{rsvp.SideBride, rsvp.SideGroom, rsvp.SideFamily}
-	added, _ := strconv.ParseInt(r.URL.Query().Get("added"), 10, 64)
+	q := r.URL.Query()
+	added, _ := strconv.ParseInt(q.Get("added"), 10, 64)
+	updated, _ := strconv.ParseInt(q.Get("updated"), 10, 64)
+	if q.Get("removed") == "1" {
+		d.Notice = "Invitation removed."
+	}
 	for _, row := range rows {
 		link := base + "/i/" + row.Household.Code
 		d.Rows = append(d.Rows, guestRow{
@@ -138,8 +143,11 @@ func (s *Server) renderHouseholds(w http.ResponseWriter, r *http.Request, status
 		case rsvp.StatusWaiting:
 			d.Counts.Waiting++
 		}
-		if added != 0 && row.Household.ID == added {
-			d.Added = row.Household.Name
+		switch id := row.Household.ID; {
+		case added != 0 && id == added:
+			d.Notice = "Added " + row.Household.Name + ". Send them their link below."
+		case updated != 0 && id == updated:
+			d.Notice = "Saved changes to " + row.Household.Name + "."
 		}
 	}
 	s.render(w, status, "households.html", d)

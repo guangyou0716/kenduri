@@ -3,7 +3,7 @@
 <h1>Guests</h1>
 <p class="meta">{{.Event.Name}} · {{.Event.Date}}</p>
 <p class="meta" data-testid="counts">{{.Counts.Attending}} coming · {{.Counts.Declined}} not coming · {{.Counts.Waiting}} not replied</p>
-{{with .Added}}<p class="notice ok" role="status" data-testid="added">Added {{.}}. Send them their link below.</p>{{end}}
+{{with .Notice}}<p class="notice ok" role="status" data-testid="notice">{{.}}</p>{{end}}
 
 <section aria-labelledby="add">
 <h2 id="add">Add an invitation</h2>
@@ -30,7 +30,7 @@
 <div class="g-head"><strong>{{.Household.Name}}</strong> <span class="badge s-{{if eq .Status "not replied"}}waiting{{else}}{{.Status}}{{end}}">{{if eq .Status "attending"}}Coming · {{pax .Reply.Pax}}{{else if eq .Status "declined"}}Not coming{{else}}Not replied{{end}}</span></div>
 <p class="muted">{{sideLabel .Household.Side}} · up to {{.Household.MaxPax}}{{with .Session}} · {{.Name}} {{.Starts}}–{{.Ends}}{{end}}</p>
 {{with .Reply.Note}}<p class="note">“{{.}}”</p>{{end}}
-<p class="g-links"><a href="{{.WhatsApp}}" target="_blank" rel="noopener noreferrer">Share on WhatsApp<span class="visually-hidden"> with {{.Household.Name}}</span></a> <a href="{{.Link}}" data-testid="link">Guest page<span class="visually-hidden"> of {{.Household.Name}}</span></a></p>
+<p class="g-links"><a href="{{.WhatsApp}}" target="_blank" rel="noopener noreferrer">Share on WhatsApp<span class="visually-hidden"> with {{.Household.Name}}</span></a> <a href="{{.Link}}" data-testid="link">Guest page<span class="visually-hidden"> of {{.Household.Name}}</span></a> <a href="/households/{{.Household.ID}}/edit">Edit<span class="visually-hidden"> {{.Household.Name}}</span></a></p>
 </li>
 {{else}}<li>No invitations yet.</li>{{end}}
 </ul>
