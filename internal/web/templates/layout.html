@@ -14,5 +14,5 @@
 </body>
 </html>{{end}}
 
-{{define "hostnav"}}<nav class="hostbar" aria-label="Host"><a href="/">Dashboard</a><a href="/households">Guests</a>{{template "signout" .}}</nav>{{end}}
+{{define "hostnav"}}<nav class="hostbar" aria-label="Host"><a href="/">Dashboard</a><a href="/households">Guests</a><a href="/checkin">Door</a>{{template "signout" .}}</nav>{{end}}
 {{define "signout"}}<form method="post" action="/logout" class="signout"><input type="hidden" name="csrf" value="{{.}}"><button type="submit" class="link">Sign out</button></form>{{end}}

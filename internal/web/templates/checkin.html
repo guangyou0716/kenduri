@@ -1,0 +1,54 @@
+{{template "head" "Door check-in"}}
+{{template "hostnav" .CSRF}}
+<h1>Door check-in</h1>
+<p class="meta">{{.Event.Name}} · {{.Event.Date}}</p>
+<p class="door-total" data-testid="door-total"><strong>{{.Door.Arrived}}</strong> of {{.Door.Expected}} expected people have arrived · {{.Door.HouseholdsIn}} of {{.Door.HouseholdsWanted}} coming households</p>
+{{if and .Notice (not .InList)}}<p class="notice ok" role="status" data-testid="notice">{{.Notice}}</p>{{end}}
+
+<section aria-labelledby="by-session">
+<h2 id="by-session">By session</h2>
+<table>
+<thead><tr><th scope="col">Session</th><th scope="col">Arrived</th><th scope="col">Expected</th></tr></thead>
+<tbody>
+{{range .Door.Counts}}
+<tr data-testid="door-session">
+  <th scope="row">{{with .Session}}{{.Name}} <span class="muted">{{.Starts}}–{{.Ends}}</span>{{else}}No booking <span class="muted">(declined or not replied)</span>{{end}}</th>
+  <td><span class="bar" aria-hidden="true"><span class="fill w{{pct .Arrived .Expected}}"></span></span> {{.Arrived}}</td>
+  <td>{{.Expected}}</td>
+</tr>
+{{else}}
+<tr><td colspan="3">No sessions yet.</td></tr>
+{{end}}
+</tbody>
+</table>
+</section>
+
+<section aria-labelledby="find">
+<h2 id="find">Find a household</h2>
+<form method="get" action="/checkin" class="door-search" role="search">
+<label class="field" for="q">Name or invite code</label>
+<div class="row"><input id="q" name="q" type="search" maxlength="80" value="{{.Query}}" autocomplete="off" enterkeyhint="search"><button type="submit">Search</button></div>
+</form>
+{{if .Query}}<p class="meta" data-testid="matches">Showing {{len .Door.Rows}} of {{plural .Total "household"}} for “{{.Query}}”. <a href="/checkin">Show everyone</a></p>{{end}}
+<ul class="guests door">
+{{range .Door.Rows}}{{$id := .Household.ID}}
+<li id="c{{$id}}" data-testid="door-row"{{if gt .Arrived 0}} class="is-in"{{end}}>
+<div class="g-head"><strong>{{.Household.Name}}</strong> <span class="badge s-{{if eq .Status "not replied"}}waiting{{else}}{{.Status}}{{end}}">{{if eq .Status "attending"}}Coming · {{pax .Expected}}{{else if eq .Status "declined"}}Said not coming{{else}}Not replied{{end}}</span></div>
+<p class="muted">{{with .Session}}{{.Name}} {{.Starts}}–{{.Ends}} · {{end}}{{sideLabel .Household.Side}} · up to {{.Household.MaxPax}}</p>
+<p class="arrived" data-testid="arrived">{{if gt .Arrived 0}}<strong>Arrived: {{pax .Arrived}}</strong>{{with .OverReply}} <span class="problem">({{.}} more than replied)</span>{{end}}{{else}}Not arrived yet{{end}}</p>
+{{if and $.InList (eq $.DoneID $id)}}<p class="notice ok" role="status" data-testid="notice">{{$.Notice}}</p>{{end}}
+{{if eq $.ErrorID $id}}<p class="notice err" role="alert" id="err-{{$id}}" data-testid="error">{{$.Error}}</p>{{end}}
+<form method="post" action="/checkin/{{$id}}" class="door-form" novalidate>
+<input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="q" value="{{$.Query}}">
+<label class="field" for="arrived-{{$id}}">People arrived<span class="visually-hidden"> for {{.Household.Name}}</span></label>
+<div class="row"><input id="arrived-{{$id}}" name="arrived" type="number" inputmode="numeric" min="0" max="{{.Household.MaxPax}}" value="{{.Suggested}}"{{if eq $.ErrorID $id}} aria-describedby="err-{{$id}}" aria-invalid="true"{{end}}><button type="submit">{{if gt .Arrived 0}}Update{{else}}Check in{{end}}<span class="visually-hidden"> {{.Household.Name}}</span></button></div>
+</form>
+{{if gt .Arrived 0}}<form method="post" action="/checkin/{{$id}}" class="door-undo">
+<input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="q" value="{{$.Query}}"><input type="hidden" name="action" value="undo">
+<button type="submit" class="link">Undo check-in<span class="visually-hidden"> for {{.Household.Name}}</span></button>
+</form>{{end}}
+</li>
+{{else}}<li>{{if $.Query}}No household matches “{{$.Query}}”. Check the spelling or try part of the name.{{else}}No invitations yet.{{end}}</li>{{end}}
+</ul>
+</section>
+{{template "foot"}}

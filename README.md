@@ -18,7 +18,7 @@ No payments, no cash gifts, no tracking. All names in the demo data are made up.
 
 ## Status (honest)
 
-Early MVP, increments 1-2 of 4 plus host sign-in and the guest list (parts of 3). Working now:
+Early MVP: increments 1-3 of 4 and the first part of 4 (door check-in). Working now:
 
 - Domain rules (`internal/rsvp`): sessions with capacity, households with a pax limit and side, reply checks
   (deadline in Malaysia time, pax range, session belongs to the event, places left), headcount summary,
@@ -52,14 +52,26 @@ Early MVP, increments 1-2 of 4 plus host sign-in and the guest list (parts of 3)
   already on the guest list or repeated in the file), then confirm. Nothing is saved before the confirm; the confirm
   checks the rows again and stores them in one transaction (all or none), each with a new invite code. Limits: 64 KB
   and 500 households per file. Needs sign-in and the CSRF token like every host form.
+- Door check-in for the host on the day (`/checkin`, made for a phone at the hall entrance): search a household
+  by any part of its name or by the start of its invite code (4+ characters, dashes optional), type how many people
+  arrived (pre-filled with their reply) and press **Check in**; **Undo** clears it. The count is set, not added, so a
+  double tap does not count twice. Up to the invitation's limit is accepted; more people than they replied is allowed
+  but flagged ("1 more than replied"); households that said no or never replied can still be checked in and are
+  counted on a "No booking" line. A running total shows arrived vs expected people overall and per session. The
+  household is read, the limit checked and the count saved in one transaction; editing an invitation cannot lower
+  its limit below the people already checked in, and removing it removes its check-in. Codes are not printed on
+  the door page. Host-only with the CSRF token, like every host form.
 
-Not built yet (planned): HTMX partial updates, door
-check-in, EN/BM/中文, Playwright e2e in CI. The server listens on `127.0.0.1` by default. To let other machines
+Not built yet (planned): HTMX partial updates, EN/BM/中文, Playwright e2e in CI. The server listens on `127.0.0.1` by default. To let other machines
 reach it, serve it over HTTPS (for example behind a reverse proxy) and pass `-secure-cookie`.
 
 | Host sign-in (phone) | Guest list (phone) | Edit invitation (phone) | Import preview (phone) |
 | :---: | :---: | :---: | :---: |
 | ![Host sign-in page with a wrong-password message](docs/login-mobile.png) | ![Guest list with counts, the add form and household cards](docs/guests-mobile.png) | ![Edit form with a separate remove section that needs a tick box](docs/edit-mobile.png) | ![Import preview with ready and skipped rows and the reason for each skipped row](docs/import-mobile.png) |
+
+| Door check-in (phone) | After a check-in |
+| :---: | :---: |
+| ![Door page with arrived vs expected per session, the search box and household cards with a people-arrived box](docs/checkin-mobile.png) | ![A household checked in: notice in its card, running total per session and an undo button](docs/checkin-done-mobile.png) |
 
 There is no live demo: kenduri needs a server and a database, and it is not hosted anywhere.
 
@@ -93,7 +105,7 @@ go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
 go test -race ./...
 ```
 
-CI runs all of the above, checks `go mod tidy`, builds a static binary and smoke-tests it (refuses to start without a host password, sign-in, dashboard, guest list and CSV, a guest
+CI runs all of the above, checks `go mod tidy`, builds a static binary and smoke-tests it (refuses to start without a host password, sign-in, dashboard, guest list and CSV, door page, a guest
 link from `-links`, a reply posted with curl).
 
 ## Stack
