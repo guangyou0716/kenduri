@@ -43,14 +43,17 @@ Early MVP, increments 1-2 of 4 plus host sign-in and the guest list (parts of 3)
   a **Share on WhatsApp** link per household that opens WhatsApp with the invitation text and its guest link, and a
   **CSV download** for the caterer (UTF-8 with BOM so Excel shows it right; cells that start with `= + - @` are
   prefixed with `'` so a spreadsheet does not run them as formulas).
+- Edit or remove an invitation (`/households/{id}/edit`). Editing keeps the invite code, so links already sent still
+  work. The limit cannot go below the number of people in a "coming" reply (checked in the same transaction as the
+  update). Removing needs a tick box, deletes the reply too, frees its places and makes the guest link a 404.
 
-Not built yet (planned): HTMX partial updates, editing or removing a household, CSV import, door
+Not built yet (planned): HTMX partial updates, CSV import, door
 check-in, EN/BM/中文, Playwright e2e in CI. The server listens on `127.0.0.1` by default. To let other machines
 reach it, serve it over HTTPS (for example behind a reverse proxy) and pass `-secure-cookie`.
 
-| Host sign-in (phone) | Guest list (phone) |
-| :---: | :---: |
-| ![Host sign-in page with a wrong-password message](docs/login-mobile.png) | ![Guest list with counts, the add form and household cards](docs/guests-mobile.png) |
+| Host sign-in (phone) | Guest list (phone) | Edit invitation (phone) |
+| :---: | :---: | :---: |
+| ![Host sign-in page with a wrong-password message](docs/login-mobile.png) | ![Guest list with counts, the add form and household cards](docs/guests-mobile.png) | ![Edit form with a separate remove section that needs a tick box](docs/edit-mobile.png) |
 
 There is no live demo: kenduri needs a server and a database, and it is not hosted anywhere.
 
