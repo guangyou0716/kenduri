@@ -18,7 +18,7 @@ No payments, no cash gifts, no tracking. All names in the demo data are made up.
 
 ## Status (honest)
 
-Early MVP, increments 1-2 of 4. Working now:
+Early MVP, increments 1-2 of 4 plus host sign-in (part of 3). Working now:
 
 - Domain rules (`internal/rsvp`): sessions with capacity, households with a pax limit and side, reply checks
   (deadline in Malaysia time, pax range, session belongs to the event, places left), headcount summary,
@@ -33,10 +33,19 @@ Early MVP, increments 1-2 of 4. Working now:
   a closed notice and late posts are refused. Errors keep what was typed (HTTP 422); success redirects (303) so a
   refresh does not resubmit. A guest page never shows other households' names. Unknown codes get a plain 404.
 - `-links BASE_URL` prints each household's guest link for the host to send by WhatsApp.
+- Host sign-in for the dashboard (one host password from `KENDURI_HOST_PASSWORD`, at least 12 characters;
+  the server refuses to start without it). The session cookie is signed with HMAC-SHA256 using a key that only
+  lives in memory, is `HttpOnly` and `SameSite=Lax`, and lasts 12 hours. Sign-out needs a CSRF token and replaces
+  the key, so every host session ends (restarting the server does the same). Form posts that a browser marks as
+  cross-site are refused. After 5 wrong passwords in a minute, sign-in waits a minute. Guests never need it.
 
-Not built yet (planned): HTMX partial updates, host sign-in and household editing, CSV
-import/export for the caterer, door check-in, EN/BM/中文, Playwright e2e. **The dashboard has no sign-in yet**,
-so the server listens on `127.0.0.1` only by default. Do not expose it to the internet yet.
+Not built yet (planned): HTMX partial updates, household editing, CSV import/export for the caterer, door
+check-in, EN/BM/中文, Playwright e2e in CI. The server listens on `127.0.0.1` by default. To let other machines
+reach it, serve it over HTTPS (for example behind a reverse proxy) and pass `-secure-cookie`.
+
+| Host sign-in (phone) |
+| :---: |
+| ![Host sign-in page with a wrong-password message](docs/login-mobile.png) |
 
 There is no live demo: kenduri needs a server and a database, and it is not hosted anywhere.
 
@@ -45,6 +54,7 @@ There is no live demo: kenduri needs a server and a database, and it is not host
 Needs Go (version in `go.mod`). No C compiler needed.
 
 ```sh
+export KENDURI_HOST_PASSWORD='pick-a-long-password'   # host sign-in, at least 12 characters
 go run ./cmd/kenduri -seed          # http://127.0.0.1:8080, data in ./kenduri.db
 go run ./cmd/kenduri -db other.db   # another database file
 ```
@@ -66,7 +76,7 @@ go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
 go test -race ./...
 ```
 
-CI runs all of the above, checks `go mod tidy`, builds a static binary and smoke-tests it (dashboard, a guest
+CI runs all of the above, checks `go mod tidy`, builds a static binary and smoke-tests it (refuses to start without a host password, sign-in, dashboard, a guest
 link from `-links`, a reply posted with curl).
 
 ## Stack

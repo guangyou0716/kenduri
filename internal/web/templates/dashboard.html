@@ -1,5 +1,5 @@
 {{template "head" .Event.Name}}
-<p class="tag">Host dashboard</p>
+<div class="hostbar"><p class="tag">Host dashboard</p>{{template "signout" .CSRF}}</div>
 <h1>{{.Event.Name}}</h1>
 <p class="meta">{{.Event.Date}}{{with .Event.Venue}} · {{.}}{{end}}</p>
 <p class="meta">{{if .Closed}}<strong>RSVP closed</strong> on {{myt .Event.Deadline}}{{else}}Replies close {{myt .Event.Deadline}}{{end}}</p>

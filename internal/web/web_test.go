@@ -16,6 +16,9 @@ import (
 
 var seedTime = time.Date(2027, 2, 1, 10, 0, 0, 0, time.FixedZone("MYT", 8*3600))
 
+// testPassword is made up for the tests.
+const testPassword = "test-host-password-1"
+
 func newServer(t *testing.T, seeded bool, now time.Time) http.Handler {
 	t.Helper()
 	h, _ := newServerWithStore(t, seeded, now)
@@ -34,7 +37,7 @@ func newServerWithStore(t *testing.T, seeded bool, now time.Time) (http.Handler,
 			t.Fatal(err)
 		}
 	}
-	h, err := New(st, func() time.Time { return now }, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	h, err := New(st, func() time.Time { return now }, slog.New(slog.NewTextHandler(io.Discard, nil)), Config{HostPassword: testPassword})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,9 +53,15 @@ func get(t *testing.T, h http.Handler, method, path string) (*http.Response, str
 	return res, string(body)
 }
 
+// hostGet signs in and fetches a host page.
+func hostGet(t *testing.T, h http.Handler, path string) (*http.Response, string) {
+	t.Helper()
+	return do(t, h, getReq(path, signIn(t, h)))
+}
+
 func TestDashboard(t *testing.T) {
 	h := newServer(t, true, seedTime)
-	res, body := get(t, h, "GET", "/")
+	res, body := hostGet(t, h, "/")
 	if res.StatusCode != 200 {
 		t.Fatalf("status %d", res.StatusCode)
 	}
@@ -90,7 +99,7 @@ func TestDashboard(t *testing.T) {
 
 func TestDashboardAfterDeadline(t *testing.T) {
 	h := newServer(t, true, time.Date(2027, 3, 3, 0, 0, 0, 0, time.FixedZone("MYT", 8*3600)))
-	_, body := get(t, h, "GET", "/")
+	_, body := hostGet(t, h, "/")
 	if !strings.Contains(body, "RSVP closed") {
 		t.Error("expected RSVP closed at the deadline")
 	}
@@ -98,7 +107,7 @@ func TestDashboardAfterDeadline(t *testing.T) {
 
 func TestEmptyDatabase(t *testing.T) {
 	h := newServer(t, false, seedTime)
-	res, body := get(t, h, "GET", "/")
+	res, body := hostGet(t, h, "/")
 	if res.StatusCode != 200 || !strings.Contains(body, "No event yet") {
 		t.Fatalf("status %d body %q", res.StatusCode, body)
 	}
