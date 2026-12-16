@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/guangyou0716/kenduri/internal/i18n"
 	"github.com/guangyou0716/kenduri/internal/rsvp"
 	"github.com/guangyou0716/kenduri/internal/store"
 )
@@ -30,22 +31,28 @@ type guestData struct {
 	Saved     bool
 	Error     string
 	PaxRange  []int
+	// P prints the page in the guest's language; Head carries the html lang
+	// and the language switcher.
+	P    i18n.Printer
+	Head pageHead
 }
 
+// guestMessages maps rule errors to catalog keys.
 var guestMessages = map[error]string{
-	rsvp.ErrDeadlinePassed: "Sorry, replies for this event are closed.",
-	rsvp.ErrPaxRange:       "Please choose how many people are coming (within your invitation's limit).",
-	rsvp.ErrNoSession:      "Please choose a session.",
-	rsvp.ErrWrongSession:   "That session is not part of this event. Please choose again.",
-	rsvp.ErrSessionFull:    "Sorry, that session does not have enough places left. Please choose another session or fewer people.",
-	rsvp.ErrNoteTooLong:    "Your note is too long (300 characters at most).",
+	rsvp.ErrDeadlinePassed: "err.deadline",
+	rsvp.ErrPaxRange:       "err.pax",
+	rsvp.ErrNoSession:      "err.nosession",
+	rsvp.ErrWrongSession:   "err.wrongsession",
+	rsvp.ErrSessionFull:    "err.full",
+	rsvp.ErrNoteTooLong:    "err.notelong",
 }
 
 // maxFormBytes bounds the RSVP form body.
 const maxFormBytes = 8 << 10
 
 func (s *Server) guestPage(w http.ResponseWriter, r *http.Request) {
-	d, ok := s.loadGuest(w, r)
+	p := s.guestLang(w, r, r.URL.Query().Get("lang"))
+	d, ok := s.loadGuest(w, r, p)
 	if !ok {
 		return
 	}
@@ -56,9 +63,14 @@ func (s *Server) guestPage(w http.ResponseWriter, r *http.Request) {
 func (s *Server) guestSubmit(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, maxFormBytes)
 	if err := r.ParseForm(); err != nil {
-		http.Error(w, "The form could not be read.", http.StatusBadRequest)
+		p := s.guestLang(w, r, r.URL.Query().Get("lang"))
+		http.Error(w, p.T("err.form"), http.StatusBadRequest)
 		return
 	}
+	// The form carries the language it was shown in, so the answer page and
+	// the redirect keep it even without the cookie.
+	explicit := r.PostFormValue("lang")
+	p := s.guestLang(w, r, explicit)
 	reply, formErr := parseReply(r)
 	code := r.PathValue("code")
 	if formErr == nil {
@@ -66,10 +78,14 @@ func (s *Server) guestSubmit(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case err == nil:
 			// Post/redirect/get so a refresh does not resubmit.
-			http.Redirect(w, r, "/i/"+rsvp.NormalizeCode(code)+"?saved=1", http.StatusSeeOther)
+			to := "/i/" + rsvp.NormalizeCode(code) + "?saved=1"
+			if _, ok := i18n.Parse(explicit); ok {
+				to += "&lang=" + string(p.Lang())
+			}
+			http.Redirect(w, r, to, http.StatusSeeOther)
 			return
 		case errors.Is(err, store.ErrNotFound):
-			s.notFound(w)
+			s.guestNotFound(w, p)
 			return
 		case guestMessage(err) == "":
 			s.fail(w, err)
@@ -77,7 +93,7 @@ func (s *Server) guestSubmit(w http.ResponseWriter, r *http.Request) {
 		}
 		formErr = err
 	}
-	d, ok := s.loadGuest(w, r)
+	d, ok := s.loadGuest(w, r, p)
 	if !ok {
 		return
 	}
@@ -86,11 +102,11 @@ func (s *Server) guestSubmit(w http.ResponseWriter, r *http.Request) {
 	for i := range d.Sessions {
 		d.Sessions[i].Chosen = d.Sessions[i].Session.ID == reply.SessionID
 	}
-	d.Error = guestMessage(formErr)
+	d.Error = p.T(guestMessage(formErr), "max", strconv.Itoa(rsvp.MaxNoteLen))
 	s.render(w, http.StatusUnprocessableEntity, "guest.html", d)
 }
 
-// guestMessage returns the friendly text for a rule error, or "" for any
+// guestMessage returns the catalog key for a rule error, or "" for any
 // other error. It never uses err as a map key (some error types are not
 // comparable and would panic).
 func guestMessage(err error) string {
@@ -129,11 +145,11 @@ func parseReply(r *http.Request) (rsvp.Reply, error) {
 	return reply, nil
 }
 
-func (s *Server) loadGuest(w http.ResponseWriter, r *http.Request) (guestData, bool) {
+func (s *Server) loadGuest(w http.ResponseWriter, r *http.Request, p i18n.Printer) (guestData, bool) {
 	ctx := r.Context()
 	h, err := s.store.HouseholdByCode(ctx, r.PathValue("code"))
 	if errors.Is(err, store.ErrNotFound) {
-		s.notFound(w)
+		s.guestNotFound(w, p)
 		return guestData{}, false
 	}
 	if err != nil {
@@ -155,7 +171,8 @@ func (s *Server) loadGuest(w http.ResponseWriter, r *http.Request) (guestData, b
 		s.fail(w, err)
 		return guestData{}, false
 	}
-	d := guestData{Event: e, Household: h, Reply: reply, Replied: replied, Closed: !s.now().Before(e.Deadline)}
+	d := guestData{Event: e, Household: h, Reply: reply, Replied: replied, Closed: !s.now().Before(e.Deadline),
+		P: p, Head: guestHead(p, e.Name)}
 	for _, sc := range sum.Sessions {
 		left := sc.Session.Capacity - sc.Taken
 		chosen := replied && reply.Attending && reply.SessionID == sc.Session.ID
@@ -173,6 +190,12 @@ func (s *Server) loadGuest(w http.ResponseWriter, r *http.Request) (guestData, b
 	return d, true
 }
 
-func (s *Server) notFound(w http.ResponseWriter) {
-	s.render(w, http.StatusNotFound, "notfound.html", nil)
+// notFoundData feeds notfound.html, which is a guest page.
+type notFoundData struct {
+	P    i18n.Printer
+	Head pageHead
+}
+
+func (s *Server) guestNotFound(w http.ResponseWriter, p i18n.Printer) {
+	s.render(w, http.StatusNotFound, "notfound.html", notFoundData{P: p, Head: guestHead(p, p.T("notfound.title"))})
 }

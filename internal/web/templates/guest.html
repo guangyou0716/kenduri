@@ -1,47 +1,48 @@
-{{template "head" .Event.Name}}
+{{template "doc" .Head}}{{$p := .P}}
 <h1>{{.Event.Name}}</h1>
-<p class="meta">{{.Event.Date}}{{with .Event.Venue}} · {{.}}{{end}}</p>
-<p class="greet">Invitation for <strong data-testid="household">{{.Household.Name}}</strong> · up to {{pax .Household.MaxPax}}</p>
+<p class="meta" data-testid="when">{{$p.Date .Event.Date}}{{with .Event.Venue}} · {{.}}{{end}}</p>
+<p class="greet">{{$p.T "greet.for"}} <strong data-testid="household">{{.Household.Name}}</strong> · {{$p.T "greet.upto" "pax" ($p.Pax .Household.MaxPax)}}</p>
 
-{{if .Saved}}<p class="notice ok" role="status" data-testid="saved">Thank you! Your reply is saved. You can change it here until {{myt .Event.Deadline}}.</p>{{end}}
+{{if .Saved}}<p class="notice ok" role="status" data-testid="saved">{{$p.T "saved" "deadline" ($p.DateTime .Event.Deadline)}}</p>{{end}}
 {{with .Error}}<p class="notice err" role="alert" data-testid="error">{{.}}</p>{{end}}
 
 {{if .Replied}}
-<p class="current" data-testid="current">Your current reply:
-{{if .Reply.Attending}}<strong>coming</strong>, {{pax .Reply.Pax}}{{range .Sessions}}{{if .Chosen}}, {{.Session.Name}} ({{.Session.Starts}}–{{.Session.Ends}}){{end}}{{end}}{{else}}<strong>not coming</strong>{{end}}.</p>
+<p class="current" data-testid="current">{{$p.T "current.label"}}
+{{if .Reply.Attending}}<strong>{{$p.T "current.coming"}}</strong>{{$p.T "list.sep"}}{{$p.Pax .Reply.Pax}}{{range .Sessions}}{{if .Chosen}}{{$p.T "list.sep"}}{{$p.T "session.time" "name" .Session.Name "from" .Session.Starts "to" .Session.Ends}}{{end}}{{end}}{{else}}<strong>{{$p.T "current.notcoming"}}</strong>{{end}}{{$p.T "sentence.end"}}</p>
 {{end}}
 
 {{if .Closed}}
-<p class="notice" data-testid="closed">Replies closed on {{myt .Event.Deadline}}. Please contact the host if your plans change.</p>
+<p class="notice" data-testid="closed">{{$p.T "closed" "deadline" ($p.DateTime .Event.Deadline)}}</p>
 {{else}}
 <form method="post" action="/i/{{.Household.Code}}" class="rsvp" novalidate>
+<input type="hidden" name="lang" value="{{$p.Lang}}">
 <fieldset>
-<legend>Will you attend?</legend>
-<label><input type="radio" name="attending" value="yes"{{if or .Reply.Attending (not .Replied)}} checked{{end}}> Yes, we will come</label>
-<label><input type="radio" name="attending" value="no"{{if and .Replied (not .Reply.Attending)}} checked{{end}}> Sorry, we cannot come</label>
+<legend>{{$p.T "attend.legend"}}</legend>
+<label><input type="radio" name="attending" value="yes"{{if or .Reply.Attending (not .Replied)}} checked{{end}}> {{$p.T "attend.yes"}}</label>
+<label><input type="radio" name="attending" value="no"{{if and .Replied (not .Reply.Attending)}} checked{{end}}> {{$p.T "attend.no"}}</label>
 </fieldset>
 
 <fieldset>
-<legend>Which session?</legend>
+<legend>{{$p.T "session.legend"}}</legend>
 {{range .Sessions}}
 <label class="session{{if eq .LeftForYou 0}} is-full{{end}}">
 <input type="radio" name="session" value="{{.Session.ID}}"{{if .Chosen}} checked{{end}}{{if eq .LeftForYou 0}} disabled{{end}}>
 <span>{{.Session.Name}} · {{.Session.Starts}}–{{.Session.Ends}}</span>
-<span class="left" data-testid="left">{{if eq .LeftForYou 0}}Full{{else}}{{.LeftForYou}} places left{{end}}</span>
+<span class="left" data-testid="left">{{if eq .LeftForYou 0}}{{$p.T "session.full"}}{{else}}{{$p.N "left" .LeftForYou}}{{end}}</span>
 </label>
 {{end}}
-<p class="hint">Only needed if you are coming.</p>
+<p class="hint">{{$p.T "session.hint"}}</p>
 </fieldset>
 
-<label class="field" for="pax">How many people (including you)?</label>
+<label class="field" for="pax">{{$p.T "pax.label"}}</label>
 <select id="pax" name="pax">
 {{$cur := .Reply.Pax}}{{range .PaxRange}}<option value="{{.}}"{{if eq . $cur}} selected{{end}}>{{.}}</option>{{end}}
 </select>
 
-<label class="field" for="note">Note for the host (optional)</label>
-<textarea id="note" name="note" rows="3" maxlength="300" placeholder="e.g. 1 vegetarian, coming with a wheelchair">{{.Reply.Note}}</textarea>
+<label class="field" for="note">{{$p.T "note.label"}}</label>
+<textarea id="note" name="note" rows="3" maxlength="300" placeholder="{{$p.T "note.placeholder"}}">{{.Reply.Note}}</textarea>
 
-<button type="submit">{{if .Replied}}Update my reply{{else}}Send my reply{{end}}</button>
+<button type="submit">{{if .Replied}}{{$p.T "submit.update"}}{{else}}{{$p.T "submit.send"}}{{end}}</button>
 </form>
 {{end}}
-{{template "foot"}}
+{{template "docfoot" ($p.T "footer")}}

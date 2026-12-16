@@ -18,7 +18,7 @@ test('guest replies from their link; a full session is refused and the form keep
 
   await page.locator('#pax').selectOption('2');
   await page.getByRole('button', { name: 'Send my reply' }).click();
-  await expect(page).toHaveURL(/\?saved=1$/);
+  await expect(page).toHaveURL(/\?saved=1(&lang=en)?$/);
   await expect(page.getByRole('status')).toBeVisible();
   await expect(page.getByTestId('current')).toContainText('2 people, Sesi 1');
   await checkPage(page, 'guest saved');
@@ -35,7 +35,7 @@ test('guest can say they are not coming', async ({ page, server }) => {
   await page.goto(server.linkFor('Surau committee'));
   await page.getByLabel('Sorry, we cannot come').check();
   await page.getByRole('button', { name: 'Send my reply' }).click();
-  await expect(page).toHaveURL(/\?saved=1$/);
+  await expect(page).toHaveURL(/\?saved=1(&lang=en)?$/);
   await expect(page.getByTestId('current')).toContainText('not coming');
   await checkPage(page, 'guest declined');
 });

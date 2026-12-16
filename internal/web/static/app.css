@@ -72,3 +72,8 @@ input[type=file]{font:inherit;width:100%;min-height:2.75rem;padding:.4rem;border
 .door .is-in{border-color:#1a7f37;border-left-width:.4rem}
 .door .arrived{margin:.3rem 0}
 .door-undo button.link{min-height:2.75rem}
+.top{align-items:center;flex-wrap:wrap}
+.langs{margin-left:auto;display:flex;flex-wrap:wrap;gap:.25rem}
+.langs a{color:var(--accent);min-height:2.75rem;display:inline-flex;align-items:center;padding:0 .5rem;border-radius:.4rem}
+.langs a[aria-current]{color:var(--ink);font-weight:700;text-decoration:none;background:#f6ede4}
+.langs a:focus-visible{outline:3px solid #0969da;outline-offset:2px}
