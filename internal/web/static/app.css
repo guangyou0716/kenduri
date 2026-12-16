@@ -60,3 +60,7 @@ input[type=text],input[type=number]{font:inherit;padding:.5rem;border:1px solid 
 .check{display:flex;gap:.6rem;align-items:center;min-height:2.75rem;margin:.5rem 0}
 .check input{width:1.25rem;height:1.25rem}
 button.danger{background:#a40e26}
+input[type=file]{font:inherit;width:100%;min-height:2.75rem;padding:.4rem;border:1px dashed #8c959f;border-radius:.4rem;background:#fff}
+.sample{background:#fff;border:1px solid var(--line);border-radius:.5rem;padding:.6rem .8rem;overflow-x:auto;font-size:.9rem}
+.import-rows .is-skipped{border-color:#9a6700}
+.problem{color:#7d4e00;font-weight:600}

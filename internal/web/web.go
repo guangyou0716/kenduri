@@ -47,6 +47,7 @@ var funcs = template.FuncMap{
 	},
 	"sideLabel": func(s rsvp.Side) string { return sideLabels[s] },
 	"pax":       paxText,
+	"plural":    plural,
 }
 
 func fmtMYT(t time.Time) string { return t.In(myt).Format("2 Jan 2006, 15:04") + " MYT" }
@@ -88,6 +89,9 @@ func New(st *store.Store, now func() time.Time, log *slog.Logger, cfg Config) (h
 	mux.HandleFunc("GET /households", s.host(s.householdsPage))
 	mux.HandleFunc("POST /households", s.hostPost(s.addHousehold))
 	mux.HandleFunc("GET /households.csv", s.host(s.householdsCSV))
+	mux.HandleFunc("GET /households/import", s.host(s.importPage))
+	mux.HandleFunc("POST /households/import", s.hostImport(maxUploadBytes, s.importPreview))
+	mux.HandleFunc("POST /households/import/confirm", s.hostImport(maxConfirmBytes, s.importConfirm))
 	mux.HandleFunc("GET /households/{id}/edit", s.host(s.editPage))
 	mux.HandleFunc("POST /households/{id}", s.hostPost(s.updateHousehold))
 	mux.HandleFunc("POST /households/{id}/remove", s.hostPost(s.removeHousehold))

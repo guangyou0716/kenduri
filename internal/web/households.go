@@ -128,6 +128,9 @@ func (s *Server) renderHouseholds(w http.ResponseWriter, r *http.Request, status
 	if q.Get("removed") == "1" {
 		d.Notice = "Invitation removed."
 	}
+	if n, err := strconv.Atoi(q.Get("imported")); err == nil && n > 0 {
+		d.Notice = fmt.Sprintf("Imported %s. Send each household their link below.", plural(n, "invitation"))
+	}
 	for _, row := range rows {
 		link := base + "/i/" + row.Household.Code
 		d.Rows = append(d.Rows, guestRow{
