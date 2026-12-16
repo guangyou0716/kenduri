@@ -62,7 +62,7 @@ Early MVP: increments 1-3 of 4 and the first part of 4 (door check-in). Working 
   its limit below the people already checked in, and removing it removes its check-in. Codes are not printed on
   the door page. Host-only with the CSRF token, like every host form.
 
-Not built yet (planned): HTMX partial updates, EN/BM/中文, Playwright e2e in CI. The server listens on `127.0.0.1` by default. To let other machines
+Not built yet (planned): HTMX partial updates, EN/BM/中文. The server listens on `127.0.0.1` by default. To let other machines
 reach it, serve it over HTTPS (for example behind a reverse proxy) and pass `-secure-cookie`.
 
 | Host sign-in (phone) | Guest list (phone) | Edit invitation (phone) | Import preview (phone) |
@@ -107,6 +107,29 @@ go test -race ./...
 
 CI runs all of the above, checks `go mod tidy`, builds a static binary and smoke-tests it (refuses to start without a host password, sign-in, dashboard, guest list and CSV, door page, a guest
 link from `-links`, a reply posted with curl).
+
+### Browser tests (Playwright + axe)
+
+`e2e/` drives the real server in Chromium at 390 px (phone) and 1280 px (desktop): guest reply (including a
+full session), host sign-in and sign-out, add / edit / remove an invitation, CSV import (errors, preview,
+confirm, re-import) and door check-in. Every page checked must have 0 axe violations, no horizontal scrolling,
+touch targets at least 44 px tall, and the test fails on any console error (the deliberate 409/422 answers are
+the only exceptions).
+
+`global-setup.ts` builds the Go binary once; then every test starts its own
+server on a free port with a fresh made-up demo database, so tests do not depend on each other or on today's
+date.
+
+```sh
+cd e2e
+npm ci
+npx playwright install chromium     # once
+npx playwright test                 # needs Go and Node 22+
+```
+
+The host password for the tests comes from `KENDURI_HOST_PASSWORD`, or a made-up local default when it is not
+set; it only protects the throwaway test database. CI runs the same suite in its own job and uploads the
+Playwright report when it fails.
 
 ## Stack
 
