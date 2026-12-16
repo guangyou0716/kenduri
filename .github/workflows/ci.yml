@@ -1,0 +1,38 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: gofmt
+        run: |
+          unformatted="$(gofmt -l .)"
+          if [ -n "$unformatted" ]; then echo "Not gofmt-ed:"; echo "$unformatted"; exit 1; fi
+      - name: go mod tidy is clean
+        run: go mod tidy -diff
+      - run: go vet ./...
+      - name: staticcheck
+        run: go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
+      - name: test (race detector)
+        run: go test -race -count=1 ./...
+      - name: build
+        run: CGO_ENABLED=0 go build -trimpath -o bin/kenduri ./cmd/kenduri
+      - name: smoke test the binary
+        run: |
+          ./bin/kenduri -db "$RUNNER_TEMP/smoke.db" -seed -addr 127.0.0.1:8099 &
+          for i in $(seq 1 50); do curl -fsS http://127.0.0.1:8099/healthz && break; sleep 0.2; done
+          curl -fsS http://127.0.0.1:8099/ | grep -q "Majlis Perkahwinan"
+          kill %1

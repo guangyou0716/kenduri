@@ -1,0 +1,49 @@
+{{template "head" .Event.Name}}
+<h1>{{.Event.Name}}</h1>
+<p class="meta">{{.Event.Date}}{{with .Event.Venue}} · {{.}}{{end}}</p>
+<p class="meta">{{if .Closed}}<strong>RSVP closed</strong> on {{myt .Event.Deadline}}{{else}}Replies close {{myt .Event.Deadline}}{{end}}</p>
+
+<section aria-labelledby="totals">
+<h2 id="totals">Headcount</h2>
+<dl class="stats">
+  <div><dt>Attending</dt><dd data-testid="attending">{{.Summary.AttendingPax}} pax</dd></div>
+  <div><dt>Replied</dt><dd data-testid="replied">{{.Summary.Replied}} of {{.Summary.Households}} invitations</dd></div>
+  <div><dt>Declined</dt><dd data-testid="declined">{{.Summary.Declined}}</dd></div>
+</dl>
+</section>
+
+<section aria-labelledby="sessions">
+<h2 id="sessions">Sessions</h2>
+<table>
+<thead><tr><th scope="col">Session</th><th scope="col">Time</th><th scope="col">Booked</th><th scope="col">Places left</th></tr></thead>
+<tbody>
+{{range .Summary.Sessions}}
+<tr data-testid="session">
+  <th scope="row">{{.Session.Name}}</th>
+  <td>{{.Session.Starts}}–{{.Session.Ends}}</td>
+  <td><span class="bar" aria-hidden="true"><span class="fill w{{pct .Taken .Session.Capacity}}"></span></span> {{.Taken}} / {{.Session.Capacity}}</td>
+  <td>{{if eq .Left 0}}<strong class="full">Full</strong>{{else}}{{.Left}}{{end}}</td>
+</tr>
+{{else}}
+<tr><td colspan="4">No sessions yet.</td></tr>
+{{end}}
+</tbody>
+</table>
+</section>
+
+<section aria-labelledby="sides">
+<h2 id="sides">Attending by side</h2>
+<ul class="sides">
+{{range .Sides}}<li><span>{{sideLabel .Side}}</span> <strong>{{.Pax}}</strong> pax</li>{{end}}
+</ul>
+</section>
+
+<section aria-labelledby="waiting">
+<h2 id="waiting">Not replied yet ({{len .Summary.NotReplied}})</h2>
+{{if .Summary.NotReplied}}
+<ul class="waiting">
+{{range .Summary.NotReplied}}<li>{{.Name}} <span class="muted">· {{sideLabel .Side}} · up to {{.MaxPax}}</span></li>{{end}}
+</ul>
+{{else}}<p>Everyone has replied.</p>{{end}}
+</section>
+{{template "foot"}}
