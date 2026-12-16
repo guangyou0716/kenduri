@@ -2,6 +2,7 @@ package web
 
 import (
 	"context"
+	"html/template"
 	"io"
 	"log/slog"
 	"net/http"
@@ -127,5 +128,19 @@ func TestRoutes(t *testing.T) {
 	res, body := get(t, h, "GET", "/static/app.css")
 	if res.StatusCode != 200 || !strings.Contains(res.Header.Get("Content-Type"), "text/css") || !strings.Contains(body, ".w100{width:100%}") {
 		t.Errorf("css %d %q", res.StatusCode, res.Header.Get("Content-Type"))
+	}
+}
+
+func TestTemplateErrorIs500(t *testing.T) {
+	tmpl, err := template.New("").Funcs(funcs).ParseFS(templateFS, "templates/*.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &Server{tmpl: tmpl, log: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	rec := httptest.NewRecorder()
+	// households.html needs householdsData; a string makes execution fail.
+	s.render(rec, http.StatusOK, "households.html", "wrong data")
+	if rec.Code != http.StatusInternalServerError || strings.Contains(rec.Body.String(), "<h1>") {
+		t.Errorf("status %d body %q", rec.Code, rec.Body.String())
 	}
 }

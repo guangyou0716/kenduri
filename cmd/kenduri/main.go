@@ -24,6 +24,7 @@ func main() {
 	// HTTPS proxy and pass -secure-cookie.
 	addr := flag.String("addr", "127.0.0.1:8080", "listen address")
 	secureCookie := flag.Bool("secure-cookie", false, "mark the host sign-in cookie Secure (use when served over HTTPS)")
+	baseURL := flag.String("base-url", "", "public address for guest links on the Guests page (default: the address the host is using)")
 	dbPath := flag.String("db", "kenduri.db", "SQLite database file")
 	doSeed := flag.Bool("seed", false, "load a made-up demo kenduri if the database is empty")
 	links := flag.String("links", "", "print each household's guest link using this base URL (e.g. http://127.0.0.1:8080) and exit")
@@ -38,7 +39,7 @@ func main() {
 	}
 	// The password comes from the environment so it stays out of shell
 	// history and process listings.
-	cfg := web.Config{HostPassword: os.Getenv("KENDURI_HOST_PASSWORD"), SecureCookie: *secureCookie}
+	cfg := web.Config{HostPassword: os.Getenv("KENDURI_HOST_PASSWORD"), SecureCookie: *secureCookie, BaseURL: *baseURL}
 	if err := run(*addr, *dbPath, *doSeed, cfg, log); err != nil {
 		log.Error("kenduri stopped", "err", err)
 		os.Exit(1)

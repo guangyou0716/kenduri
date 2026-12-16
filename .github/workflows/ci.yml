@@ -42,6 +42,11 @@ jobs:
           curl -sS -o /dev/null -w "%{http_code}" -d password=wrong-password http://127.0.0.1:8099/login | grep -q 422
           curl -fsS -c "$RUNNER_TEMP/jar" -o /dev/null -w "%{http_code}" --data-urlencode "password=$KENDURI_HOST_PASSWORD" http://127.0.0.1:8099/login | grep -q 303
           curl -fsS -b "$RUNNER_TEMP/jar" http://127.0.0.1:8099/ | grep -q "Majlis Perkahwinan"
+          curl -fsS -b "$RUNNER_TEMP/jar" -o "$RUNNER_TEMP/guests.html" http://127.0.0.1:8099/households
+          grep -q "Share on WhatsApp" "$RUNNER_TEMP/guests.html"
+          curl -fsS -b "$RUNNER_TEMP/jar" -o "$RUNNER_TEMP/guests.csv" http://127.0.0.1:8099/households.csv
+          grep -q "household,side,invited_pax" "$RUNNER_TEMP/guests.csv"
+          curl -sS -o /dev/null -w "%{http_code}" http://127.0.0.1:8099/households.csv | grep -q 303
           link="$(./bin/kenduri -db "$RUNNER_TEMP/smoke.db" -links http://127.0.0.1:8099 | grep "Surau committee" | cut -f2)"
           curl -fsS "$link" | grep -q "Invitation for"
           curl -fsS -o /dev/null -w "%{http_code}" -X POST -d attending=no "$link" | grep -q 303
