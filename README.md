@@ -18,7 +18,7 @@ No payments, no cash gifts, no tracking. All names in the demo data are made up.
 
 ## Status (honest)
 
-Early MVP, increments 1-2 of 4 plus host sign-in (part of 3). Working now:
+Early MVP, increments 1-2 of 4 plus host sign-in and the guest list (parts of 3). Working now:
 
 - Domain rules (`internal/rsvp`): sessions with capacity, households with a pax limit and side, reply checks
   (deadline in Malaysia time, pax range, session belongs to the event, places left), headcount summary,
@@ -38,14 +38,19 @@ Early MVP, increments 1-2 of 4 plus host sign-in (part of 3). Working now:
   lives in memory, is `HttpOnly` and `SameSite=Lax`, and lasts 12 hours. Sign-out needs a CSRF token and replaces
   the key, so every host session ends (restarting the server does the same). Form posts that a browser marks as
   cross-site are refused. After 5 wrong passwords in a minute, sign-in waits a minute. Guests never need it.
+- Guest list for the host (`/households`): every invitation with its side, limit, reply status and note, counts of
+  coming / not coming / not replied, an "Add an invitation" form (name, side, up to 30 people; needs the CSRF token),
+  a **Share on WhatsApp** link per household that opens WhatsApp with the invitation text and its guest link, and a
+  **CSV download** for the caterer (UTF-8 with BOM so Excel shows it right; cells that start with `= + - @` are
+  prefixed with `'` so a spreadsheet does not run them as formulas).
 
-Not built yet (planned): HTMX partial updates, household editing, CSV import/export for the caterer, door
+Not built yet (planned): HTMX partial updates, editing or removing a household, CSV import, door
 check-in, EN/BM/中文, Playwright e2e in CI. The server listens on `127.0.0.1` by default. To let other machines
 reach it, serve it over HTTPS (for example behind a reverse proxy) and pass `-secure-cookie`.
 
-| Host sign-in (phone) |
-| :---: |
-| ![Host sign-in page with a wrong-password message](docs/login-mobile.png) |
+| Host sign-in (phone) | Guest list (phone) |
+| :---: | :---: |
+| ![Host sign-in page with a wrong-password message](docs/login-mobile.png) | ![Guest list with counts, the add form and household cards](docs/guests-mobile.png) |
 
 There is no live demo: kenduri needs a server and a database, and it is not hosted anywhere.
 
@@ -60,6 +65,9 @@ go run ./cmd/kenduri -db other.db   # another database file
 ```
 
 `-seed` loads a made-up wedding (dates relative to today) only if the database is empty.
+
+Guest links and WhatsApp texts use the address the browser asked for. Behind a proxy, set it with
+`-base-url https://your.domain`.
 
 ```sh
 go run ./cmd/kenduri -links http://127.0.0.1:8080   # name<TAB>guest link for every household
@@ -76,7 +84,7 @@ go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
 go test -race ./...
 ```
 
-CI runs all of the above, checks `go mod tidy`, builds a static binary and smoke-tests it (refuses to start without a host password, sign-in, dashboard, a guest
+CI runs all of the above, checks `go mod tidy`, builds a static binary and smoke-tests it (refuses to start without a host password, sign-in, dashboard, guest list and CSV, a guest
 link from `-links`, a reply posted with curl).
 
 ## Stack

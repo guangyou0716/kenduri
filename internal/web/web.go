@@ -2,8 +2,10 @@
 package web
 
 import (
+	"bytes"
 	"embed"
 	"errors"
+	"fmt"
 	"html/template"
 	"io/fs"
 	"log/slog"
@@ -32,7 +34,7 @@ var sideLabels = map[rsvp.Side]string{
 }
 
 var funcs = template.FuncMap{
-	"myt": func(t time.Time) string { return t.In(myt).Format("2 Jan 2006, 15:04") + " MYT" },
+	"myt": fmtMYT,
 	"pct": func(taken, capacity int) int {
 		if capacity <= 0 {
 			return 0
@@ -44,12 +46,16 @@ var funcs = template.FuncMap{
 		return p
 	},
 	"sideLabel": func(s rsvp.Side) string { return sideLabels[s] },
-	"pax": func(n int) string {
-		if n == 1 {
-			return "1 person"
-		}
-		return strconv.Itoa(n) + " people"
-	},
+	"pax":       paxText,
+}
+
+func fmtMYT(t time.Time) string { return t.In(myt).Format("2 Jan 2006, 15:04") + " MYT" }
+
+func paxText(n int) string {
+	if n == 1 {
+		return "1 person"
+	}
+	return strconv.Itoa(n) + " people"
 }
 
 // Server holds what the handlers need.
@@ -59,6 +65,7 @@ type Server struct {
 	tmpl  *template.Template
 	log   *slog.Logger
 	auth  *auth
+	cfg   Config
 }
 
 // New builds the HTTP handler. now is injected so tests control the clock.
@@ -71,13 +78,16 @@ func New(st *store.Store, now func() time.Time, log *slog.Logger, cfg Config) (h
 	if err != nil {
 		return nil, err
 	}
-	s := &Server{store: st, now: now, tmpl: t, log: log, auth: a}
+	s := &Server{store: st, now: now, tmpl: t, log: log, auth: a, cfg: cfg}
 	static, err := fs.Sub(staticFS, "static")
 	if err != nil {
 		return nil, err
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", s.host(s.dashboard))
+	mux.HandleFunc("GET /households", s.host(s.householdsPage))
+	mux.HandleFunc("POST /households", s.hostPost(s.addHousehold))
+	mux.HandleFunc("GET /households.csv", s.host(s.householdsCSV))
 	mux.HandleFunc("GET /login", s.loginPage)
 	mux.HandleFunc("POST /login", s.loginSubmit)
 	mux.HandleFunc("POST /logout", s.logout)
@@ -138,12 +148,17 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request, csrf string) 
 	s.render(w, http.StatusOK, "dashboard.html", d)
 }
 
+// render executes the template into a buffer first, so a template error
+// becomes a plain 500 instead of a half-written page with a 200 status.
 func (s *Server) render(w http.ResponseWriter, status int, name string, data any) {
+	var buf bytes.Buffer
+	if err := s.tmpl.ExecuteTemplate(&buf, name, data); err != nil {
+		s.fail(w, fmt.Errorf("render %s: %w", name, err))
+		return
+	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)
-	if err := s.tmpl.ExecuteTemplate(w, name, data); err != nil {
-		s.log.Error("render", "template", name, "err", err)
-	}
+	_, _ = buf.WriteTo(w)
 }
 
 func (s *Server) fail(w http.ResponseWriter, err error) {

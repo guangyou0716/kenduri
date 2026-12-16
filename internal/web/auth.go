@@ -30,6 +30,9 @@ const (
 type Config struct {
 	// HostPassword guards the host pages. It must be at least 12 characters.
 	HostPassword string
+	// BaseURL is the public address used in guest links (e.g.
+	// https://kenduri.example.my). Empty means the address the host is using.
+	BaseURL string
 	// SecureCookie marks the sign-in cookie Secure. Turn it on whenever the
 	// site is reached over HTTPS, including behind a TLS-terminating proxy.
 	SecureCookie bool
