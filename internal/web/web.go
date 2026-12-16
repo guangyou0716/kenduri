@@ -58,21 +58,29 @@ type Server struct {
 	now   func() time.Time
 	tmpl  *template.Template
 	log   *slog.Logger
+	auth  *auth
 }
 
 // New builds the HTTP handler. now is injected so tests control the clock.
-func New(st *store.Store, now func() time.Time, log *slog.Logger) (http.Handler, error) {
+func New(st *store.Store, now func() time.Time, log *slog.Logger, cfg Config) (http.Handler, error) {
+	a, err := newAuth(cfg, now)
+	if err != nil {
+		return nil, err
+	}
 	t, err := template.New("").Funcs(funcs).ParseFS(templateFS, "templates/*.html")
 	if err != nil {
 		return nil, err
 	}
-	s := &Server{store: st, now: now, tmpl: t, log: log}
+	s := &Server{store: st, now: now, tmpl: t, log: log, auth: a}
 	static, err := fs.Sub(staticFS, "static")
 	if err != nil {
 		return nil, err
 	}
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /{$}", s.dashboard)
+	mux.HandleFunc("GET /{$}", s.host(s.dashboard))
+	mux.HandleFunc("GET /login", s.loginPage)
+	mux.HandleFunc("POST /login", s.loginSubmit)
+	mux.HandleFunc("POST /logout", s.logout)
 	mux.HandleFunc("GET /i/{code}", s.guestPage)
 	mux.HandleFunc("POST /i/{code}", s.guestSubmit)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
@@ -99,6 +107,7 @@ type dashboardData struct {
 	Summary rsvp.Summary
 	Sides   []sideCount
 	Closed  bool
+	CSRF    string
 }
 
 type sideCount struct {
@@ -106,11 +115,11 @@ type sideCount struct {
 	Pax  int
 }
 
-func (s *Server) dashboard(w http.ResponseWriter, r *http.Request) {
+func (s *Server) dashboard(w http.ResponseWriter, r *http.Request, csrf string) {
 	ctx := r.Context()
 	e, err := s.store.FirstEvent(ctx)
 	if errors.Is(err, store.ErrNotFound) {
-		s.render(w, http.StatusOK, "empty.html", nil)
+		s.render(w, http.StatusOK, "empty.html", csrf)
 		return
 	}
 	if err != nil {
@@ -122,7 +131,7 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	d := dashboardData{Event: e, Summary: sum, Closed: !s.now().Before(e.Deadline)}
+	d := dashboardData{Event: e, Summary: sum, Closed: !s.now().Before(e.Deadline), CSRF: csrf}
 	for _, side := range []rsvp.Side{rsvp.SideBride, rsvp.SideGroom, rsvp.SideFamily} {
 		d.Sides = append(d.Sides, sideCount{Side: side, Pax: sum.AttendingBySide[side]})
 	}

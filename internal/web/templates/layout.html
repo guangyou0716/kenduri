@@ -13,3 +13,5 @@
 <footer>Demo data is made up. kenduri is open source (MIT).</footer>
 </body>
 </html>{{end}}
+
+{{define "signout"}}<form method="post" action="/logout" class="signout"><input type="hidden" name="csrf" value="{{.}}"><button type="submit" class="link">Sign out</button></form>{{end}}

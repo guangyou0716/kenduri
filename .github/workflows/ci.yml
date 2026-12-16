@@ -31,10 +31,17 @@ jobs:
       - name: build
         run: CGO_ENABLED=0 go build -trimpath -o bin/kenduri ./cmd/kenduri
       - name: smoke test the binary
+        env:
+          KENDURI_HOST_PASSWORD: ci-only-made-up-password
         run: |
+          out="$(env -u KENDURI_HOST_PASSWORD ./bin/kenduri -db "$RUNNER_TEMP/nopw.db" 2>&1 || true)"
+          echo "$out" | grep -q "set KENDURI_HOST_PASSWORD"
           ./bin/kenduri -db "$RUNNER_TEMP/smoke.db" -seed -addr 127.0.0.1:8099 &
           for i in $(seq 1 50); do curl -fsS http://127.0.0.1:8099/healthz && break; sleep 0.2; done
-          curl -fsS http://127.0.0.1:8099/ | grep -q "Majlis Perkahwinan"
+          curl -sS -o /dev/null -w "%{http_code} %{redirect_url}" http://127.0.0.1:8099/ | grep -q "303 http://127.0.0.1:8099/login"
+          curl -sS -o /dev/null -w "%{http_code}" -d password=wrong-password http://127.0.0.1:8099/login | grep -q 422
+          curl -fsS -c "$RUNNER_TEMP/jar" -o /dev/null -w "%{http_code}" --data-urlencode "password=$KENDURI_HOST_PASSWORD" http://127.0.0.1:8099/login | grep -q 303
+          curl -fsS -b "$RUNNER_TEMP/jar" http://127.0.0.1:8099/ | grep -q "Majlis Perkahwinan"
           link="$(./bin/kenduri -db "$RUNNER_TEMP/smoke.db" -links http://127.0.0.1:8099 | grep "Surau committee" | cut -f2)"
           curl -fsS "$link" | grep -q "Invitation for"
           curl -fsS -o /dev/null -w "%{http_code}" -X POST -d attending=no "$link" | grep -q 303

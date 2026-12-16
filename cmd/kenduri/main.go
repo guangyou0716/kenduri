@@ -20,8 +20,10 @@ import (
 )
 
 func main() {
-	// Default to localhost: the host dashboard has no sign-in yet.
+	// Default to localhost. To serve other machines, put kenduri behind an
+	// HTTPS proxy and pass -secure-cookie.
 	addr := flag.String("addr", "127.0.0.1:8080", "listen address")
+	secureCookie := flag.Bool("secure-cookie", false, "mark the host sign-in cookie Secure (use when served over HTTPS)")
 	dbPath := flag.String("db", "kenduri.db", "SQLite database file")
 	doSeed := flag.Bool("seed", false, "load a made-up demo kenduri if the database is empty")
 	links := flag.String("links", "", "print each household's guest link using this base URL (e.g. http://127.0.0.1:8080) and exit")
@@ -34,7 +36,10 @@ func main() {
 		}
 		return
 	}
-	if err := run(*addr, *dbPath, *doSeed, log); err != nil {
+	// The password comes from the environment so it stays out of shell
+	// history and process listings.
+	cfg := web.Config{HostPassword: os.Getenv("KENDURI_HOST_PASSWORD"), SecureCookie: *secureCookie}
+	if err := run(*addr, *dbPath, *doSeed, cfg, log); err != nil {
 		log.Error("kenduri stopped", "err", err)
 		os.Exit(1)
 	}
@@ -64,12 +69,19 @@ func printLinks(dbPath, base string) error {
 	return nil
 }
 
-func run(addr, dbPath string, doSeed bool, log *slog.Logger) error {
+func run(addr, dbPath string, doSeed bool, cfg web.Config, log *slog.Logger) error {
 	st, err := store.Open(dbPath)
 	if err != nil {
 		return err
 	}
 	defer st.Close()
+	h, err := web.New(st, time.Now, log, cfg)
+	if errors.Is(err, web.ErrWeakPassword) {
+		return errors.New("set KENDURI_HOST_PASSWORD to a host password of at least 12 characters")
+	}
+	if err != nil {
+		return err
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	if doSeed {
@@ -78,10 +90,6 @@ func run(addr, dbPath string, doSeed bool, log *slog.Logger) error {
 			return err
 		}
 		log.Info("seed", "loaded", loaded)
-	}
-	h, err := web.New(st, time.Now, log)
-	if err != nil {
-		return err
 	}
 	srv := &http.Server{Addr: addr, Handler: h, ReadHeaderTimeout: 5 * time.Second}
 	errc := make(chan error, 1)
