@@ -113,7 +113,7 @@ func TestAddHousehold(t *testing.T) {
 	// Browsers do not send the #fragment.
 	loc, _, _ = strings.Cut(loc, "#")
 	_, body := do(t, h, getReq(loc, c))
-	if !strings.Contains(body, "Added Keluarga Pak Abu.") || !strings.Contains(body, "8 coming · 1 not coming · 4 not replied") {
+	if !strings.Contains(body, "Added Keluarga Pak Abu. Send them") || !strings.Contains(body, "8 coming · 1 not coming · 4 not replied") {
 		t.Errorf("added notice or counts missing")
 	}
 
