@@ -1,0 +1,5 @@
+/kenduri
+/bin/
+*.db
+*.db-*
+/tmp/
