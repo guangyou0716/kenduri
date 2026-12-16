@@ -92,6 +92,7 @@ func (s *Server) updateHousehold(w http.ResponseWriter, r *http.Request, csrf st
 		err = s.store.UpdateHousehold(r.Context(), h)
 	}
 	var below *store.PaxBelowReplyError
+	var arrived *store.PaxBelowArrivedError
 	msg := ""
 	switch {
 	case err == nil:
@@ -100,6 +101,8 @@ func (s *Server) updateHousehold(w http.ResponseWriter, r *http.Request, csrf st
 		return
 	case errors.As(err, &below):
 		msg = fmt.Sprintf("They already replied that %s are coming. Keep the limit at %d or more, or ask them to change their reply first.", paxText(below.Pax), below.Pax)
+	case errors.As(err, &arrived):
+		msg = fmt.Sprintf("%s already checked in at the door. Keep the limit at %d or more, or undo the check-in first.", paxText(arrived.Arrived), arrived.Arrived)
 	case errors.Is(err, store.ErrNotFound):
 		s.render(w, http.StatusNotFound, "notfound.html", nil)
 		return

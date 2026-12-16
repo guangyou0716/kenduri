@@ -87,6 +87,12 @@ var migrations = []string{
 		updated_at TEXT NOT NULL
 	);
 	CREATE INDEX replies_session ON replies(session_id) WHERE attending = 1;`,
+	// 2: door check-in (people of a household who have arrived)
+	`CREATE TABLE checkins (
+		household_id INTEGER PRIMARY KEY REFERENCES households(id),
+		arrived INTEGER NOT NULL CHECK (arrived > 0),
+		updated_at TEXT NOT NULL
+	);`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {

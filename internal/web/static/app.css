@@ -64,3 +64,11 @@ input[type=file]{font:inherit;width:100%;min-height:2.75rem;padding:.4rem;border
 .sample{background:#fff;border:1px solid var(--line);border-radius:.5rem;padding:.6rem .8rem;overflow-x:auto;font-size:.9rem}
 .import-rows .is-skipped{border-color:#9a6700}
 .problem{color:#7d4e00;font-weight:600}
+.door-total{font-size:1.1rem;margin:.5rem 0}
+.door-search .row,.door-form .row{display:flex;gap:.5rem;align-items:stretch}
+.door-search input[type=search]{font:inherit;padding:.5rem;border:1px solid #8c959f;border-radius:.4rem;background:#fff;flex:1;min-width:0;min-height:2.75rem}
+.door-form{margin-top:.4rem}
+.door-form input[type=number]{width:5.5rem;flex:none}
+.door .is-in{border-color:#1a7f37;border-left-width:.4rem}
+.door .arrived{margin:.3rem 0}
+.door-undo button.link{min-height:2.75rem}

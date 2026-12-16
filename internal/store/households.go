@@ -17,10 +17,19 @@ func (e *PaxBelowReplyError) Error() string {
 	return fmt.Sprintf("store: household already replied with %d people", e.Pax)
 }
 
+// PaxBelowArrivedError means more people of a household are already checked
+// in at the door than the new limit.
+type PaxBelowArrivedError struct{ Arrived int }
+
+func (e *PaxBelowArrivedError) Error() string {
+	return fmt.Sprintf("store: %d people of this household are already checked in", e.Arrived)
+}
+
 // UpdateHousehold changes a household's name, side and limit. The invite code
 // and event stay the same, so links already sent keep working. The limit
-// cannot go below the number of people in a "coming" reply; that check and
-// the update share one transaction so a reply landing in between is seen.
+// cannot go below the number of people in a "coming" reply or already
+// checked in at the door; those checks and the update share one transaction
+// so a reply or check-in landing in between is seen.
 func (s *Store) UpdateHousehold(ctx context.Context, h rsvp.Household) error {
 	if h.Name == "" || h.MaxPax <= 0 || !rsvp.ValidSide(h.Side) {
 		return errors.New("store: household needs a name, a known side and a pax limit above 0")
@@ -38,6 +47,13 @@ func (s *Store) UpdateHousehold(ctx context.Context, h rsvp.Household) error {
 	if replied > h.MaxPax {
 		return &PaxBelowReplyError{Pax: replied}
 	}
+	var arrived int
+	if err := tx.QueryRowContext(ctx, `SELECT COALESCE(MAX(arrived), 0) FROM checkins WHERE household_id = ?`, h.ID).Scan(&arrived); err != nil {
+		return err
+	}
+	if arrived > h.MaxPax {
+		return &PaxBelowArrivedError{Arrived: arrived}
+	}
 	res, err := tx.ExecContext(ctx, `UPDATE households SET name = ?, side = ?, max_pax = ? WHERE id = ?`,
 		h.Name, string(h.Side), h.MaxPax, h.ID)
 	if err != nil {
@@ -51,8 +67,8 @@ func (s *Store) UpdateHousehold(ctx context.Context, h rsvp.Household) error {
 	return tx.Commit()
 }
 
-// RemoveHousehold deletes a household and its reply. Its guest link stops
-// working (404) and its places go back to the session.
+// RemoveHousehold deletes a household, its reply and its check-in. Its
+// guest link stops working (404) and its places go back to the session.
 func (s *Store) RemoveHousehold(ctx context.Context, id int64) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -60,6 +76,9 @@ func (s *Store) RemoveHousehold(ctx context.Context, id int64) error {
 	}
 	defer tx.Rollback() //nolint:errcheck // no-op after Commit
 
+	if _, err := tx.ExecContext(ctx, `DELETE FROM checkins WHERE household_id = ?`, id); err != nil {
+		return fmt.Errorf("store: remove check-in: %w", err)
+	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM replies WHERE household_id = ?`, id); err != nil {
 		return fmt.Errorf("store: remove reply: %w", err)
 	}
