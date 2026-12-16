@@ -18,6 +18,12 @@ var seedTime = time.Date(2027, 2, 1, 10, 0, 0, 0, time.FixedZone("MYT", 8*3600))
 
 func newServer(t *testing.T, seeded bool, now time.Time) http.Handler {
 	t.Helper()
+	h, _ := newServerWithStore(t, seeded, now)
+	return h
+}
+
+func newServerWithStore(t *testing.T, seeded bool, now time.Time) (http.Handler, *store.Store) {
+	t.Helper()
 	st, err := store.Open(":memory:")
 	if err != nil {
 		t.Fatal(err)
@@ -32,7 +38,7 @@ func newServer(t *testing.T, seeded bool, now time.Time) http.Handler {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return h
+	return h, st
 }
 
 func get(t *testing.T, h http.Handler, method, path string) (*http.Response, string) {

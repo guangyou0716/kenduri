@@ -1,0 +1,47 @@
+{{template "head" .Event.Name}}
+<h1>{{.Event.Name}}</h1>
+<p class="meta">{{.Event.Date}}{{with .Event.Venue}} · {{.}}{{end}}</p>
+<p class="greet">Invitation for <strong data-testid="household">{{.Household.Name}}</strong> · up to {{pax .Household.MaxPax}}</p>
+
+{{if .Saved}}<p class="notice ok" role="status" data-testid="saved">Thank you! Your reply is saved. You can change it here until {{myt .Event.Deadline}}.</p>{{end}}
+{{with .Error}}<p class="notice err" role="alert" data-testid="error">{{.}}</p>{{end}}
+
+{{if .Replied}}
+<p class="current" data-testid="current">Your current reply:
+{{if .Reply.Attending}}<strong>coming</strong>, {{pax .Reply.Pax}}{{range .Sessions}}{{if .Chosen}}, {{.Session.Name}} ({{.Session.Starts}}–{{.Session.Ends}}){{end}}{{end}}{{else}}<strong>not coming</strong>{{end}}.</p>
+{{end}}
+
+{{if .Closed}}
+<p class="notice" data-testid="closed">Replies closed on {{myt .Event.Deadline}}. Please contact the host if your plans change.</p>
+{{else}}
+<form method="post" action="/i/{{.Household.Code}}" class="rsvp" novalidate>
+<fieldset>
+<legend>Will you attend?</legend>
+<label><input type="radio" name="attending" value="yes"{{if or .Reply.Attending (not .Replied)}} checked{{end}}> Yes, we will come</label>
+<label><input type="radio" name="attending" value="no"{{if and .Replied (not .Reply.Attending)}} checked{{end}}> Sorry, we cannot come</label>
+</fieldset>
+
+<fieldset>
+<legend>Which session?</legend>
+{{range .Sessions}}
+<label class="session{{if eq .LeftForYou 0}} is-full{{end}}">
+<input type="radio" name="session" value="{{.Session.ID}}"{{if .Chosen}} checked{{end}}{{if eq .LeftForYou 0}} disabled{{end}}>
+<span>{{.Session.Name}} · {{.Session.Starts}}–{{.Session.Ends}}</span>
+<span class="left" data-testid="left">{{if eq .LeftForYou 0}}Full{{else}}{{.LeftForYou}} places left{{end}}</span>
+</label>
+{{end}}
+<p class="hint">Only needed if you are coming.</p>
+</fieldset>
+
+<label class="field" for="pax">How many people (including you)?</label>
+<select id="pax" name="pax">
+{{$cur := .Reply.Pax}}{{range .PaxRange}}<option value="{{.}}"{{if eq . $cur}} selected{{end}}>{{.}}</option>{{end}}
+</select>
+
+<label class="field" for="note">Note for the host (optional)</label>
+<textarea id="note" name="note" rows="3" maxlength="300" placeholder="e.g. 1 vegetarian, coming with a wheelchair">{{.Reply.Note}}</textarea>
+
+<button type="submit">{{if .Replied}}Update my reply{{else}}Send my reply{{end}}</button>
+</form>
+{{end}}
+{{template "foot"}}

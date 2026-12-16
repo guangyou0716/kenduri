@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/guangyou0716/kenduri/internal/rsvp"
@@ -43,6 +44,12 @@ var funcs = template.FuncMap{
 		return p
 	},
 	"sideLabel": func(s rsvp.Side) string { return sideLabels[s] },
+	"pax": func(n int) string {
+		if n == 1 {
+			return "1 person"
+		}
+		return strconv.Itoa(n) + " people"
+	},
 }
 
 // Server holds what the handlers need.
@@ -66,6 +73,8 @@ func New(st *store.Store, now func() time.Time, log *slog.Logger) (http.Handler,
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", s.dashboard)
+	mux.HandleFunc("GET /i/{code}", s.guestPage)
+	mux.HandleFunc("POST /i/{code}", s.guestSubmit)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		_, _ = w.Write([]byte("ok\n"))
