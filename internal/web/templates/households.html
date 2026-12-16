@@ -23,6 +23,7 @@
 <section aria-labelledby="list">
 <h2 id="list">Invitations ({{len .Rows}})</h2>
 <p><a href="/households.csv" download data-testid="csv">Download the guest list (CSV) for the caterer</a></p>
+<p><a href="/households/import" data-testid="import">Import invitations from a spreadsheet (CSV)</a></p>
 <p class="hint">Each link holds a secret code. Send it only to that household.</p>
 <ul class="guests">
 {{range .Rows}}
