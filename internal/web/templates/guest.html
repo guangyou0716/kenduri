@@ -39,6 +39,15 @@
 {{$cur := .Reply.Pax}}{{range .PaxRange}}<option value="{{.}}"{{if eq . $cur}} selected{{end}}>{{.}}</option>{{end}}
 </select>
 
+<fieldset class="diet">
+<legend>{{$p.T "diet.legend"}}</legend>
+<p class="hint" id="diet-hint">{{$p.T "diet.hint"}}</p>
+{{$diet := .Reply.Diet}}{{$max := .Household.MaxPax}}{{range .DietTags}}<label class="diet-row" for="diet-{{.}}"><span>{{$p.T (print "diet." .)}}</span>
+<input id="diet-{{.}}" name="diet_{{.}}" type="number" inputmode="numeric" min="0" max="{{$max}}" value="{{with $diet.Count .}}{{.}}{{end}}" aria-describedby="diet-hint"></label>
+{{end}}<label class="diet-other" for="diet-other">{{$p.T "diet.extra"}}</label>
+<input id="diet-other" name="diet_other" type="text" maxlength="100" value="{{$diet.Other}}" placeholder="{{$p.T "diet.other.placeholder"}}">
+</fieldset>
+
 <label class="field" for="note">{{$p.T "note.label"}}</label>
 <textarea id="note" name="note" rows="3" maxlength="300" placeholder="{{$p.T "note.placeholder"}}">{{.Reply.Note}}</textarea>
 

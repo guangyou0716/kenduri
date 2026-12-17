@@ -67,6 +67,7 @@ type Reply struct {
 	Pax         int   // 0 when not attending
 	SessionID   int64 // 0 when not attending
 	Note        string
+	Diet        Diet // zero when not attending
 	UpdatedAt   time.Time
 }
 
@@ -100,10 +101,13 @@ func Check(e Event, h Household, session *Session, takenByOthers int, r Reply, n
 		if r.Pax != 0 || r.SessionID != 0 {
 			return ErrPaxRange
 		}
-		return nil
+		return CheckDiet(r.Diet, false, 0)
 	}
 	if r.Pax < 1 || r.Pax > h.MaxPax {
 		return ErrPaxRange
+	}
+	if err := CheckDiet(r.Diet, true, r.Pax); err != nil {
+		return err
 	}
 	if r.SessionID == 0 || session == nil {
 		return ErrNoSession

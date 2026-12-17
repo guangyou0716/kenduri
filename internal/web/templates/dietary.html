@@ -1,0 +1,37 @@
+{{$p := .P}}{{template "doc" (.Head.WithTitle ($p.T "diet.title"))}}
+{{template "hostnav" .}}
+<h1>{{$p.T "diet.title"}}</h1>
+<p class="meta">{{.Event.Name}} · {{$p.Date .Event.Date}}</p>
+<p class="hint">{{$p.T "diet.intro"}}</p>
+
+{{/* The section is not a landmark: the scrolling table box below is the
+     region named by this heading (two regions with one name fail axe). */}}
+<section>
+<h2 id="dtotals">{{$p.T "diet.totals"}}</h2>
+<div class="scroll" role="region" aria-labelledby="dtotals" tabindex="0">
+<table class="diet-totals">
+<thead><tr><th scope="col">{{$p.T "diet.col.need"}}</th>{{range .Report.Sessions}}<th scope="col">{{.Session.Name}} <span class="muted">{{.Session.Starts}}–{{.Session.Ends}}</span></th>{{end}}<th scope="col">{{$p.T "diet.col.total"}}</th></tr></thead>
+<tbody>
+<tr data-testid="diet-pax"><th scope="row">{{$p.T "diet.row.pax"}}</th>{{range .Report.Sessions}}<td>{{.Pax}}</td>{{end}}<td><strong>{{.Report.Total.Pax}}</strong></td></tr>
+{{range $t := .Tags}}<tr data-testid="diet-{{$t}}"><th scope="row">{{$.Diet $t}}</th>{{range $.Report.Sessions}}<td>{{.Counts.Count $t}}</td>{{end}}<td><strong>{{$.Report.Total.Counts.Count $t}}</strong></td></tr>
+{{end}}<tr data-testid="diet-others"><th scope="row">{{$p.T "diet.row.others"}}</th>{{range .Report.Sessions}}<td>{{.Others}}</td>{{end}}<td><strong>{{.Report.Total.Others}}</strong></td></tr>
+</tbody>
+</table>
+</div>
+<p><a href="/dietary.csv" download data-testid="diet-csv">{{$p.T "diet.csv"}}</a></p>
+</section>
+
+<section aria-labelledby="dlist">
+<h2 id="dlist">{{$p.T "diet.list" "n" (print (len .Report.Rows))}}</h2>
+<ul class="guests">
+{{range .Report.Rows}}{{$d := .Reply.Diet}}
+<li data-testid="diet-household">
+<div class="g-head"><strong>{{.Household.Name}}</strong> <span class="badge s-attending">{{$p.Pax .Reply.Pax}}</span></div>
+<p class="muted">{{$.Side .Household.Side}}{{with .Session}} · {{.Name}} {{.Starts}}–{{.Ends}}{{end}}</p>
+{{if not $d.Empty}}<ul class="diet-tags">{{range $t := $.Tags}}{{with $d.Count $t}}<li>{{$.Diet $t}}: <strong>{{.}}</strong></li>{{end}}{{end}}{{with $d.Other}}<li>{{$p.T "diet.other.line" "text" .}}</li>{{end}}</ul>{{end}}
+{{with .Reply.Note}}<p class="note">“{{.}}”</p>{{end}}
+</li>
+{{else}}<li>{{$p.T "diet.none"}}</li>{{end}}
+</ul>
+</section>
+{{template "docfoot" ($p.T "footer")}}

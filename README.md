@@ -31,7 +31,7 @@ Early MVP: increments 1-3 of 4 and the first part of 4 (door check-in). Working 
   households that have not replied.
 - Guest RSVP page `/i/{code}` (no login, works without JavaScript): yes/no, session with places left (full
   sessions disabled; a household's own booking counts as available to it), number of people up to the
-  invitation's limit, a note. Guests can change their answer until the deadline; after it the form is replaced by
+  invitation's limit, optional dietary needs, a note. Guests can change their answer until the deadline; after it the form is replaced by
   a closed notice and late posts are refused. Errors keep what was typed (HTTP 422); success redirects (303) so a
   refresh does not resubmit. A guest page never shows other households' names. Unknown codes get a plain 404.
 - `-links BASE_URL` prints each household's guest link for the host to send by WhatsApp.
@@ -79,9 +79,23 @@ Early MVP: increments 1-3 of 4 and the first part of 4 (door check-in). Working 
   interval can be changed with `-live-every` (1s to 1h, default 15s). Browsers slow timers in background tabs, so
   a hidden tab polls less often; it catches up as soon as it is shown. Without JavaScript the dashboard is the
   same page and shows the latest numbers on reload.
+- Dietary needs for the caterer. On the guest page a coming household can say how many of its people are
+  **vegetarian**, eat **no beef**, have a **seafood or shellfish allergy** or a **nut allergy** (empty means
+  nobody; one person can count under more than one), plus a short "other" line (100 characters, one line). Each
+  number must be between 0 and the people coming (checked in `internal/rsvp` and again by `CHECK` constraints in
+  the database); saying "not coming" clears them. Halal is not a tag: kenduri food is normally halal for every guest; anything else goes in the "other" line. The
+  host's **Dietary** page (`/dietary`, sign-in needed) shows people coming and each need per session and in
+  total, how many households wrote something under "other", and every coming household with dietary needs or a
+  note (by session, then name; replies saved before this existed kept such needs in the note, so notes are
+  listed too). **Download for the caterer (CSV)** (`/dietary.csv`) has one row per listed household
+  (`household,side,session,session_time,attending_pax,vegetarian,no_beef,no_seafood,nut_allergy,other_dietary,note`);
+  its number columns add up to the page's totals, and it is formula-safe and UTF-8 with BOM like the guest list
+  CSV. The host cannot edit a household's dietary numbers yet (planned); the guest changes them on their page
+  until the deadline. Schema version 3 adds the columns; an existing database is upgraded when the server
+  starts (old replies get no dietary needs; a test upgrades a copy of a version-2 database).
 - Every page, for guests and for the host, is in English, Bahasa Melayu and Simplified Chinese: the guest page
   (`/i/{code}`, its errors and the not-found page) and the host's sign-in, dashboard, guest list (add, edit,
-  remove), CSV import (upload, preview, confirm) and door check-in, including every error and notice. A small switcher at the top sets `?lang=en|ms|zh`, which is remembered in a cookie for a year;
+  remove), CSV import (upload, preview, confirm), door check-in and dietary summary, including every error and notice. A small switcher at the top sets `?lang=en|ms|zh`, which is remembered in a cookie for a year;
   without a choice the browser's `Accept-Language` decides, falling back to English. The page's `html lang` is
   `en`, `ms` or `zh-Hans`, dates are written the local way (`Sabtu, 13 Mac 2027`, `2027年3月13日 星期六`), and the
   form carries the language so the reply and its errors stay in it even without cookies. Messages live in a small
@@ -90,12 +104,12 @@ Early MVP: increments 1-3 of 4 and the first part of 4 (door check-in). Working 
   for "pak long" stays on screen), and the language is remembered in the same cookie, so form errors come back in
   it. The WhatsApp invite text follows the host's language; the guest page itself follows the guest's own browser
   or choice. Event, venue, session and household names are shown as the host typed them.
-- Kept in English on purpose: the CSV export's column headers and values (`household,side,invited_pax,status,...`,
+- Kept in English on purpose: the CSV exports' column headers and values (`household,side,invited_pax,status,...`,
   `bride` / `groom` / `family`, `attending` / `declined`), so spreadsheets, caterers' templates and re-imports keep
   working whatever language the host uses (the importer also accepts `nama`, `pihak` and `perempuan` / `lelaki` /
   `keluarga`); plain-text technical answers such as `Forbidden` (a failed CSRF check) and the 500 message.
 
-Not built yet (planned): seating / table finder. The server listens on `127.0.0.1` by default. To let other machines
+Not built yet (planned): host editing of a household's dietary numbers, seating / table finder. The server listens on `127.0.0.1` by default. To let other machines
 reach it, serve it over HTTPS (for example behind a reverse proxy) and pass `-secure-cookie`.
 
 | Host sign-in (phone) | Guest list (phone) | Edit invitation (phone) | Import preview (phone) |
@@ -173,7 +187,7 @@ go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
 go test -race ./...
 ```
 
-CI runs all of the above, checks `go mod tidy`, builds a static binary and smoke-tests it (refuses to start without a host password, sign-in, dashboard, guest list and CSV, door page and an htmx door search, a dashboard poll (totals part, then `304` for the same `ETag`), the vendored htmx file, a guest
+CI runs all of the above, checks `go mod tidy`, builds a static binary and smoke-tests it (refuses to start without a host password, sign-in, dashboard, guest list and CSV, dietary page and CSV, door page and an htmx door search, a dashboard poll (totals part, then `304` for the same `ETag`), the vendored htmx file, a guest
 link from `-links`, a reply posted with curl). A `docker` job builds the image and checks that it refuses to start without a password, serves
 `/healthz`, the sign-in page, the dashboard and a guest link, runs as uid 65532, and keeps a reply in the volume
 across a new container.
@@ -181,7 +195,8 @@ across a new container.
 ### Browser tests (Playwright + axe)
 
 `e2e/` drives the real server in Chromium at 390 px (phone) and 1280 px (desktop): guest reply (including a
-full session), host sign-in and sign-out, add / edit / remove an invitation, CSV import (errors, preview,
+full session), dietary needs (a guest enters them, the host's dietary page shows the new totals and the caterer
+CSV has the row; a count above the people coming is refused in Bahasa Melayu; the same flow without JavaScript), host sign-in and sign-out, add / edit / remove an invitation, CSV import (errors, preview,
 confirm, re-import), door check-in both with htmx (search as you type, the card and totals swap in place with no
 page load, focus kept, the htmx post carries the CSRF token, a stale post after sign-out lands on sign-in) and
 with JavaScript turned off (the same flow through plain forms and redirects), the live dashboard (a guest reply

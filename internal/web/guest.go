@@ -31,6 +31,7 @@ type guestData struct {
 	Saved     bool
 	Error     string
 	PaxRange  []int
+	DietTags  []rsvp.DietTag
 	// P prints the page in the guest's language; Head carries the html lang
 	// and the language switcher.
 	P    i18n.Printer
@@ -45,6 +46,8 @@ var guestMessages = map[error]string{
 	rsvp.ErrWrongSession:   "err.wrongsession",
 	rsvp.ErrSessionFull:    "err.full",
 	rsvp.ErrNoteTooLong:    "err.notelong",
+	rsvp.ErrDietPax:        "err.dietpax",
+	rsvp.ErrDietOther:      "err.dietother",
 }
 
 // maxFormBytes bounds the RSVP form body.
@@ -102,7 +105,11 @@ func (s *Server) guestSubmit(w http.ResponseWriter, r *http.Request) {
 	for i := range d.Sessions {
 		d.Sessions[i].Chosen = d.Sessions[i].Session.ID == reply.SessionID
 	}
-	d.Error = p.T(guestMessage(formErr), "max", strconv.Itoa(rsvp.MaxNoteLen))
+	limit := rsvp.MaxNoteLen
+	if errors.Is(formErr, rsvp.ErrDietOther) {
+		limit = rsvp.MaxDietOther
+	}
+	d.Error = p.T(guestMessage(formErr), "max", strconv.Itoa(limit))
 	s.render(w, http.StatusUnprocessableEntity, "guest.html", d)
 }
 
@@ -126,7 +133,7 @@ func parseReply(r *http.Request) (rsvp.Reply, error) {
 	case "yes":
 		reply.Attending = true
 	case "no":
-		return reply, nil // pax and session are ignored when declining
+		return reply, nil // pax, session and dietary details are ignored when declining
 	default:
 		return reply, rsvp.ErrPaxRange
 	}
@@ -142,6 +149,19 @@ func parseReply(r *http.Request) (rsvp.Reply, error) {
 		}
 		reply.SessionID = id
 	}
+	// Dietary counts are optional: an empty box means nobody.
+	for _, tag := range rsvp.DietTags {
+		v := strings.TrimSpace(r.PostFormValue("diet_" + string(tag)))
+		if v == "" {
+			continue
+		}
+		n, err := strconv.Atoi(v)
+		if err != nil {
+			return reply, rsvp.ErrDietPax
+		}
+		reply.Diet.Set(tag, n)
+	}
+	reply.Diet.Other = rsvp.CleanDietOther(r.PostFormValue("diet_other"))
 	return reply, nil
 }
 
@@ -172,7 +192,7 @@ func (s *Server) loadGuest(w http.ResponseWriter, r *http.Request, p i18n.Printe
 		return guestData{}, false
 	}
 	d := guestData{Event: e, Household: h, Reply: reply, Replied: replied, Closed: !s.now().Before(e.Deadline),
-		P: p, Head: guestHead(p, e.Name)}
+		P: p, Head: guestHead(p, e.Name), DietTags: rsvp.DietTags}
 	for _, sc := range sum.Sessions {
 		left := sc.Session.Capacity - sc.Taken
 		chosen := replied && reply.Attending && reply.SessionID == sc.Session.ID

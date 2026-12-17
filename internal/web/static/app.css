@@ -79,3 +79,14 @@ input[type=file]{font:inherit;width:100%;min-height:2.75rem;padding:.4rem;border
 .langs a:focus-visible{outline:3px solid #0969da;outline-offset:2px}
 /* htmx adds .htmx-request to a form while its request runs (no inline styles: CSP). */
 .door-search.htmx-request button,.door-form.htmx-request button,.door-undo.htmx-request button{cursor:progress}
+.hostbar{flex-wrap:wrap;column-gap:1rem;row-gap:0}
+/* Dietary: guest form rows and the host's totals table. */
+.diet-row{justify-content:space-between}
+.diet-row input[type=number]{width:5.5rem;flex:none}
+.diet-other{font-weight:600}
+.scroll{overflow-x:auto}
+.scroll:focus-visible{outline:3px solid #0969da;outline-offset:2px}
+.diet-totals td,.diet-totals thead th{text-align:right}
+.diet-totals thead th:first-child{text-align:left}
+.diet-tags{margin:.2rem 0;padding-left:1.1rem}
+.guests .diet-tags li{background:none;border:0;border-radius:0;padding:0}
