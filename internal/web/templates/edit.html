@@ -17,6 +17,26 @@
 <button type="submit">{{$p.T "edit.save"}}</button>
 </form>
 
+<section aria-labelledby="diet-h" id="diet" class="diet-edit">
+<h2 id="diet-h">{{$p.T "diet.edit.title"}}</h2>
+{{with .DietNotice}}<p class="notice ok" role="status" data-testid="diet-notice">{{.}}</p>{{end}}
+{{with .DietErr}}<p class="notice err" role="alert" id="diet-error" data-testid="diet-error">{{.}}</p>{{end}}
+{{if eq .Row.Status "attending"}}{{$in := .DietIn}}{{$max := .Row.Reply.Pax}}{{$desc := "diet-hint"}}{{if .DietErr}}{{$desc = "diet-hint diet-error"}}{{end}}
+<form method="post" action="/households/{{.Row.Household.ID}}/diet" class="rsvp" novalidate>
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<fieldset class="diet">
+<legend>{{$p.T "diet.edit.legend" "pax" ($p.Pax $max)}}</legend>
+<p class="hint" id="diet-hint">{{$p.T "diet.edit.hint"}}</p>
+{{range .DietTags}}<label class="diet-row" for="diet-{{.}}"><span>{{$.Diet .}}</span>
+<input id="diet-{{.}}" name="diet_{{.}}" type="number" inputmode="numeric" min="0" max="{{$max}}" value="{{index $in (print .)}}" aria-describedby="{{$desc}}"></label>
+{{end}}<label class="diet-other" for="diet-other">{{$p.T "diet.extra"}}</label>
+<input id="diet-other" name="diet_other" type="text" maxlength="100" value="{{index $in "other"}}" placeholder="{{$p.T "diet.other.placeholder"}}" aria-describedby="{{$desc}}">
+</fieldset>
+<button type="submit">{{$p.T "diet.edit.save"}}</button>
+</form>
+{{else}}<p data-testid="diet-notcoming">{{$p.T "diet.edit.notcoming"}}</p>{{end}}
+</section>
+
 <section aria-labelledby="remove" class="danger-zone">
 <h2 id="remove">{{$p.T "edit.remove"}}</h2>
 <p>{{if eq .Row.Status "attending"}}{{$p.T "edit.rm.attending" "pax" ($p.Pax .Row.Reply.Pax)}}{{else if eq .Row.Status "declined"}}{{$p.T "edit.rm.declined"}}{{else}}{{$p.T "edit.rm.waiting"}}{{end}}</p>

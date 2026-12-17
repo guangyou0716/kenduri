@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/guangyou0716/kenduri/internal/rsvp"
@@ -125,5 +126,52 @@ func TestMigrateSchema2Database(t *testing.T) {
 	got, ok, err := s.Reply(ctx, r.HouseholdID)
 	if err != nil || !ok || got.Diet != r.Diet {
 		t.Fatalf("after reopen: %+v %v %v", got.Diet, ok, err)
+	}
+}
+
+func TestSetDiet(t *testing.T) {
+	f := setup(t, ":memory:", 3, 10)
+	a, b, c := f.families[0], f.families[1], f.families[2]
+	r := attend(3, f.sesi1.ID)
+	r.Note = "kept"
+	r.Diet = rsvp.Diet{NoBeef: 1}
+	if _, err := f.s.SubmitReply(ctx, a.Code, r, now); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.s.SubmitReply(ctx, b.Code, rsvp.Reply{}, now); err != nil {
+		t.Fatal(err)
+	}
+	want := rsvp.Diet{Vegetarian: 3, NutAllergy: 1, Other: "1 halal only"}
+	if err := f.s.SetDiet(ctx, a.ID, rsvp.Diet{Vegetarian: 3, NutAllergy: 1, Other: " 1  halal\nonly "}); err != nil {
+		t.Fatal(err)
+	}
+	got, _, _ := f.s.Reply(ctx, a.ID)
+	if got.Diet != want || got.Pax != 3 || got.Note != "kept" || got.SessionID != f.sesi1.ID || !got.UpdatedAt.Equal(now) {
+		t.Fatalf("after SetDiet: %+v", got)
+	}
+	for name, d := range map[string]rsvp.Diet{
+		"above pax": {NoSeafood: 4},
+		"below 0":   {NoBeef: -1},
+		"long":      {Other: strings.Repeat("x", rsvp.MaxDietOther+1)},
+	} {
+		err := f.s.SetDiet(ctx, a.ID, d)
+		if !errors.Is(err, rsvp.ErrDietPax) && !errors.Is(err, rsvp.ErrDietOther) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if got, _, _ := f.s.Reply(ctx, a.ID); got.Diet != want {
+		t.Errorf("refused SetDiet changed the reply: %+v", got.Diet)
+	}
+	// Declined or not replied: nothing to set, nothing created.
+	for name, id := range map[string]int64{"declined": b.ID, "no reply": c.ID, "unknown": 99999} {
+		if err := f.s.SetDiet(ctx, id, rsvp.Diet{Vegetarian: 1}); !errors.Is(err, ErrNotAttending) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if got, _, _ := f.s.Reply(ctx, b.ID); !got.Diet.Empty() || got.Attending {
+		t.Errorf("declined reply changed: %+v", got)
+	}
+	if _, ok, _ := f.s.Reply(ctx, c.ID); ok {
+		t.Error("SetDiet created a reply")
 	}
 }
