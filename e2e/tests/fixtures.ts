@@ -47,15 +47,18 @@ async function waitHealthy(url: string, proc: ChildProcess, log: () => string) {
   throw new Error('kenduri did not become healthy:\n' + log());
 }
 
-export const test = base.extend<{ server: Server; consoleErrors: string[]; allowedStatuses: number[] }>({
+export const test = base.extend<{ server: Server; consoleErrors: string[]; allowedStatuses: number[]; serverArgs: string[] }>({
   allowedStatuses: [[409, 422], { option: true }],
-  server: async ({}, use) => {
+  // Extra kenduri flags for one test file, e.g. a short -live-every so the
+  // dashboard polls quickly: test.use({ serverArgs: ['-live-every', '1s'] }).
+  serverArgs: [[], { option: true }],
+  server: async ({ serverArgs }, use) => {
     const dir = mkdtempSync(path.join(os.tmpdir(), 'kenduri-e2e-'));
     const db = path.join(dir, 'kenduri.db');
     const port = await freePort();
     const url = `http://127.0.0.1:${port}`;
     let output = '';
-    const proc = spawn(BIN, ['-db', db, '-seed', '-addr', `127.0.0.1:${port}`], {
+    const proc = spawn(BIN, ['-db', db, '-seed', '-addr', `127.0.0.1:${port}`, ...serverArgs], {
       env: { ...process.env, KENDURI_HOST_PASSWORD: PASSWORD },
       stdio: ['ignore', 'pipe', 'pipe'],
     });

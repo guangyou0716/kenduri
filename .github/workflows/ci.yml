@@ -50,6 +50,10 @@ jobs:
           curl -fsS -b "$RUNNER_TEMP/jar" "http://127.0.0.1:8099/checkin?lang=ms" | grep -q "Daftar masuk di pintu"
           curl -fsS -b "$RUNNER_TEMP/jar" -H "HX-Request: true" -o "$RUNNER_TEMP/door-part.html" "http://127.0.0.1:8099/checkin?q=pak"
           grep -q '^<ul id="door-list"' "$RUNNER_TEMP/door-part.html"
+          curl -fsS -b "$RUNNER_TEMP/jar" -H "HX-Request: true" -D "$RUNNER_TEMP/dash-part.h" -o "$RUNNER_TEMP/dash-part.html" http://127.0.0.1:8099/
+          grep -q '^<div id="dash-live"' "$RUNNER_TEMP/dash-part.html"
+          etag="$(grep -i '^etag:' "$RUNNER_TEMP/dash-part.h" | cut -d' ' -f2 | tr -d '\r')"
+          curl -sS -b "$RUNNER_TEMP/jar" -H "HX-Request: true" -H "If-None-Match: $etag" -o /dev/null -w "%{http_code}" http://127.0.0.1:8099/ | grep -q 304
           curl -fsS -o "$RUNNER_TEMP/htmx.js" http://127.0.0.1:8099/static/vendor/htmx-2.0.11.min.js
           grep -q 'version:"2.0.11"' "$RUNNER_TEMP/htmx.js"
           curl -fsS -b "$RUNNER_TEMP/jar" -H "Accept-Language: zh-CN" http://127.0.0.1:8099/households | grep -q "宾客名单"
