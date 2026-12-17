@@ -4,10 +4,14 @@
 <p class="meta">{{.Event.Name}} · {{$p.Date .Event.Date}}</p>
 <p class="hint">{{$p.T "tables.intro"}}</p>
 <p class="meta" data-testid="tables-summary">{{$p.T "tables.summary" "tables" (print (len .Plan.Tables)) "expected" (print .Plan.Expected) "arrived" (print .Plan.Arrived)}}</p>
+{{if gt .Plan.Seats 0}}<p class="meta" data-testid="seats-summary">{{$p.T "seats.summary" "seats" (print .Plan.Seats) "over" (print .Plan.Over)}}</p>{{end}}
+{{with .SeatNotice}}<p class="notice ok" role="status" data-testid="seats-notice">{{.}}</p>{{end}}
+{{if and .SeatErr (not .SeatFor)}}<p class="notice err" role="alert" data-testid="seats-error">{{.SeatErr}}</p>{{end}}
 
 {{range $i, $g := .Plan.Tables}}
 <section aria-labelledby="t{{$i}}" data-testid="table-group">
 <h2 id="t{{$i}}">{{$p.T "door.table" "table" $g.Label}}</h2>
+{{template "table-seats" ($.Seat $i $g)}}
 {{template "table-households" ($.Group $g)}}
 </section>
 {{else}}<p data-testid="tables-none">{{$p.T "tables.none"}}</p>{{end}}
@@ -29,3 +33,13 @@
 </li>
 {{end}}
 </ul>{{end}}
+
+{{define "table-seats"}}{{$d := .D}}{{$p := $d.P}}{{$g := .G}}{{$i := .I}}{{$bad := and $d.SeatErr $d.SeatFor (eq $d.SeatFor ($d.Key $g.Label))}}
+{{with $g.Fullness}}<p class="fullness f-{{.}}" data-testid="table-fullness">{{if eq . "over"}}{{$p.T "seats.over" "seats" (print $g.Seats) "over" (print $g.Over)}}{{else if eq . "full"}}{{$p.T "seats.full" "seats" (print $g.Seats)}}{{else}}{{$p.T "seats.free" "seats" (print $g.Seats) "free" (print $g.Free)}}{{end}}</p>{{end}}
+{{if $bad}}<p class="notice err" role="alert" id="seats-err-{{$i}}" data-testid="seats-error">{{$d.SeatErr}}</p>{{end}}
+<form method="post" action="/tables/seats" class="seat-form" novalidate>
+<input type="hidden" name="csrf" value="{{$d.CSRF}}"><input type="hidden" name="table" value="{{$g.Label}}">
+<label class="field" for="seats-{{$i}}">{{$p.T "seats.label"}}<span class="visually-hidden"> {{$p.T "door.table" "table" $g.Label}}</span></label>
+<div class="row"><input id="seats-{{$i}}" name="seats" type="number" inputmode="numeric" min="1" max="{{$d.MaxSeats}}" value="{{$d.SeatValue $g}}" aria-describedby="seats-hint-{{$i}}{{if $bad}} seats-err-{{$i}}{{end}}"{{if $bad}} aria-invalid="true"{{end}}><button type="submit">{{$p.T "seats.save"}}<span class="visually-hidden"> {{$p.T "door.table" "table" $g.Label}}</span></button></div>
+<p class="hint" id="seats-hint-{{$i}}">{{$p.T "seats.hint" "max" (print $d.MaxSeats)}}</p>
+</form>{{end}}

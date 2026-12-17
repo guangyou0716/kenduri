@@ -88,6 +88,7 @@ func New(st *store.Store, now func() time.Time, log *slog.Logger, cfg Config) (h
 	mux.HandleFunc("POST /households/{id}/diet", s.hostPost(s.updateDiet))
 	mux.HandleFunc("POST /households/{id}/table", s.hostPost(s.updateTable))
 	mux.HandleFunc("GET /tables", s.host(s.tablesPage))
+	mux.HandleFunc("POST /tables/seats", s.hostPost(s.updateSeats))
 	mux.HandleFunc("GET /dietary", s.host(s.dietaryPage))
 	mux.HandleFunc("GET /dietary.csv", s.host(s.dietaryCSV))
 	mux.HandleFunc("GET /checkin", s.host(s.doorPage))

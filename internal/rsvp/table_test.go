@@ -49,7 +49,7 @@ func TestTableList(t *testing.T) {
 		row(8, "Meja Pengantin", StatusWaiting, 0),
 		row(9, "T2", StatusAttending, 1),
 	}
-	p := TableList(rows, map[int64]int{2: 3, 4: 1, 5: 2, 99: 7})
+	p := TableList(rows, map[int64]int{2: 3, 4: 1, 5: 2, 99: 7}, nil)
 	var labels []string
 	for _, g := range p.Tables {
 		labels = append(labels, g.Label)
@@ -78,7 +78,7 @@ func TestTableList(t *testing.T) {
 	if p.Expected != 10 || p.Arrived != 4 {
 		t.Errorf("plan totals expected %d arrived %d", p.Expected, p.Arrived)
 	}
-	if e := TableList(nil, nil); len(e.Tables) != 0 || len(e.Unassigned.Households) != 0 {
+	if e := TableList(nil, nil, nil); len(e.Tables) != 0 || len(e.Unassigned.Households) != 0 {
 		t.Errorf("empty: %+v", e)
 	}
 }
@@ -91,5 +91,53 @@ func TestNaturalLess(t *testing.T) {
 	}
 	if naturalLess("t5", "t5") {
 		t.Error("equal labels must not be less")
+	}
+}
+
+func TestParseSeats(t *testing.T) {
+	for in, want := range map[string]int{"": 0, "   ": 0, "1": 1, " 10 ": 10, "50": 50, "007": 7} {
+		if got, err := ParseSeats(in); err != nil || got != want {
+			t.Errorf("ParseSeats(%q) = %d, %v; want %d", in, got, err, want)
+		}
+	}
+	for _, in := range []string{"0", "-1", "51", "1.5", "ten", "1e1", "+", "99999999999999999999"} {
+		if got, err := ParseSeats(in); !errors.Is(err, ErrSeats) || got != 0 {
+			t.Errorf("ParseSeats(%q) = %d, %v; want ErrSeats", in, got, err)
+		}
+	}
+}
+
+func TestTableListSeats(t *testing.T) {
+	s1 := &Session{ID: 1, Name: "Sesi 1"}
+	coming := func(id int64, table string, pax int) GuestRow {
+		return GuestRow{Household: Household{ID: id, Table: table}, Status: StatusAttending, Session: s1,
+			Reply: Reply{HouseholdID: id, Attending: true, Pax: pax, SessionID: 1}}
+	}
+	rows := []GuestRow{
+		coming(1, "T1", 6),  // 10 seats: 4 free
+		coming(2, "T2", 5),  // 8 seats with id 3
+		coming(3, "t2", 3),  // T2 full
+		coming(4, "T3", 12), // 10 seats: over by 2
+		coming(5, "T4", 2),  // no seat count
+		coming(6, "", 4),    // unassigned: seats never apply
+	}
+	seats := map[string]int{"t1": 10, "t2": 8, "t3": 10, "gone": 30, "": 9}
+	p := TableList(rows, nil, seats)
+	type want struct {
+		seats, free, over int
+		fullness          string
+	}
+	for i, w := range []want{{10, 4, 0, "free"}, {8, 0, 0, "full"}, {10, -2, 2, "over"}, {0, -2, 0, ""}} {
+		g := p.Tables[i]
+		if g.Seats != w.seats || g.Free() != w.free || g.Over() != w.over || g.Fullness() != w.fullness {
+			t.Errorf("%s: seats %d free %d over %d fullness %q, want %+v", g.Label, g.Seats, g.Free(), g.Over(), g.Fullness(), w)
+		}
+	}
+	if p.Unassigned.Seats != 0 {
+		t.Errorf("unassigned got seats %d", p.Unassigned.Seats)
+	}
+	// Seats of a table nobody sits at ("gone") are not counted.
+	if p.Seats != 28 || p.Over != 1 {
+		t.Errorf("plan seats %d over %d, want 28 and 1", p.Seats, p.Over)
 	}
 }

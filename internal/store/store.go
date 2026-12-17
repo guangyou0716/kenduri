@@ -103,6 +103,16 @@ var migrations = []string{
 	// 4: the host's table label for a household (seating). Existing
 	// households get none.
 	`ALTER TABLE households ADD COLUMN table_label TEXT NOT NULL DEFAULT '' CHECK (length(table_label) <= 20);`,
+	// 5: seat count per table. Tables are the labels on households, so a
+	// row is keyed by rsvp.TableKey of the label ("t5" for "T5"; lower case
+	// can be longer than the label, hence up to 40). Existing tables get no
+	// seat count.
+	`CREATE TABLE table_seats (
+		event_id INTEGER NOT NULL REFERENCES events(id),
+		table_key TEXT NOT NULL CHECK (length(table_key) BETWEEN 1 AND 40),
+		seats INTEGER NOT NULL CHECK (seats BETWEEN 1 AND 50),
+		PRIMARY KEY (event_id, table_key)
+	);`,
 }
 
 // replyColumns is the column list scanReply expects.

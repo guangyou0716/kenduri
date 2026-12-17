@@ -104,12 +104,19 @@ Early MVP: increments 1-3 of 4 and the first part of 4 (door check-in). Working 
   can point guests to their seats. Guests cannot set or change it. Schema version 4 adds the column; an existing
   database is upgraded when the server starts (old households get no table; a test upgrades a copy of a version-3
   database).
-- Table list (`/tables`, host only, read only): each table in natural order (`T2` before `T10`; `t5` and `T5` are
+- Table list (`/tables`, host only): each table in natural order (`T2` before `T10`; `t5` and `T5` are
   the same table) with its households, how many of them are coming, the people expected there (the pax of "coming"
   replies) and the people already checked in at the door, plus a **Coming without a table** group so no coming
   household is left without a seat. Each household links to its table form. Typing a table label in the door
   search (say `T5`) lists that table's households; the whole label must match, so `T5` does not find `T50`. The
   guest list CSV has a `table` column (formula-safe like every cell).
+- Seats per table: on `/tables` each table has a **Seats at this table** field (1 to 50, empty for no count;
+  signed-in host, same-origin, CSRF). A table with a count shows how full it is from the people expected there:
+  `10 seats · 2 free`, `10 seats · full` or `10 seats · 2 more people than seats`, and the page sums the seats and
+  counts the tables with too many people. The count belongs to the table label in any spelling (`t5` and `T5`);
+  saving a count for a table no household has any more is refused (409), and a refused number is shown again at
+  that table with the error (422). Schema 5 adds a `table_seats` table (CHECK 1..50); a test upgrades a copy of a
+  version-4 database.
 - Every page, for guests and for the host, is in English, Bahasa Melayu and Simplified Chinese: the guest page
   (`/i/{code}`, its errors and the not-found page) and the host's sign-in, dashboard, guest list (add, edit,
   remove), CSV import (upload, preview, confirm), door check-in and dietary summary, including every error and notice. A small switcher at the top sets `?lang=en|ms|zh`, which is remembered in a cookie for a year;
@@ -126,7 +133,7 @@ Early MVP: increments 1-3 of 4 and the first part of 4 (door check-in). Working 
   working whatever language the host uses (the importer also accepts `nama`, `pihak` and `perempuan` / `lelaki` /
   `keluarga`); plain-text technical answers such as `Forbidden` (a failed CSRF check) and the 500 message.
 
-Not built yet (planned): a seat count per table and how full each one is. The server listens on `127.0.0.1` by default. To let other machines
+The server listens on `127.0.0.1` by default. To let other machines
 reach it, serve it over HTTPS (for example behind a reverse proxy) and pass `-secure-cookie`.
 
 | Host sign-in (phone) | Guest list (phone) | Edit invitation (phone) | Import preview (phone) |
@@ -218,7 +225,8 @@ the host corrects a household's numbers from the dietary page, with and without 
 assigns one, a too-long label is refused, the coming guest and the door card show it, also after an htmx check-in;
 in 中文 without JavaScript, and a guest who said no does not see it), the table list (households and totals per
 table, the unassigned group, a door search by table with htmx and without JavaScript in Bahasa Melayu, the table
-column in the CSV), host sign-in and sign-out, add / edit / remove an invitation, CSV import (errors, preview,
+column in the CSV, seat counts: full, over, a refused count kept at its table, in 中文 and saved without
+JavaScript in Bahasa Melayu), host sign-in and sign-out, add / edit / remove an invitation, CSV import (errors, preview,
 confirm, re-import), door check-in both with htmx (search as you type, the card and totals swap in place with no
 page load, focus kept, the htmx post carries the CSRF token, a stale post after sign-out lands on sign-in) and
 with JavaScript turned off (the same flow through plain forms and redirects), the live dashboard (a guest reply
