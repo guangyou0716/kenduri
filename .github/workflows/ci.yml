@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
@@ -81,7 +81,7 @@ jobs:
       # Made-up, test-only password for the throwaway demo database (not a secret).
       KENDURI_HOST_PASSWORD: ci-e2e-made-up-password
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
@@ -125,7 +125,7 @@ jobs:
       # Made-up, test-only password for the throwaway demo container (not a secret).
       KENDURI_HOST_PASSWORD: ci-docker-made-up-password
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: build image (local only, nothing is pushed)
         run: docker build -t kenduri:ci .
       - name: image size
