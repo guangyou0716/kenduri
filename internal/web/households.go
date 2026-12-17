@@ -19,9 +19,15 @@ import (
 func (s *Server) hostPost(next func(http.ResponseWriter, *http.Request, hostCtx)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Add("Vary", "HX-Request")
 		sess, ok := s.auth.session(r)
 		r.Body = http.MaxBytesReader(w, r.Body, maxFormBytes)
 		if !ok || !sameOrigin(r) || r.ParseForm() != nil || !s.auth.csrfOK(sess, r.PostForm.Get("csrf")) {
+			if isHTMX(r) {
+				// htmx does not swap a 403. Reloading shows the sign-in page
+				// (signed out) or a page with a fresh CSRF token.
+				w.Header().Set("HX-Refresh", "true")
+			}
 			http.Error(w, "Forbidden", http.StatusForbidden)
 			return
 		}

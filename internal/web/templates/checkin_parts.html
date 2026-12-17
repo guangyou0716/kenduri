@@ -1,0 +1,59 @@
+{{/* Parts of the door page (checkin.html). Some are also sent alone to
+     htmx as partial answers; see web/checkin.go. */}}
+{{define "door-live"}}{{$p := .P}}<p class="door-total" data-testid="door-total"><strong>{{$p.T "door.total" "arrived" (print .Door.Arrived) "expected" (print .Door.Expected)}}</strong> · {{$p.T "door.households" "in" (print .Door.HouseholdsIn) "wanted" (print .Door.HouseholdsWanted)}}</p>
+{{if .Notice}}{{if not .InList}}<p class="notice ok" data-testid="notice">{{.Notice}}</p>{{else if .Fragment}}<p class="visually-hidden">{{.Notice}}</p>{{end}}{{end}}{{end}}
+
+{{define "door-sessions"}}{{$p := .P}}<section id="door-sessions" aria-labelledby="by-session"{{if .Fragment}} hx-swap-oob="true"{{end}}>
+<h2 id="by-session">{{$p.T "door.bysession"}}</h2>
+<table>
+<thead><tr><th scope="col">{{$p.T "col.session"}}</th><th scope="col">{{$p.T "col.arrived"}}</th><th scope="col">{{$p.T "col.expected"}}</th></tr></thead>
+<tbody>
+{{range .Door.Counts}}
+<tr data-testid="door-session">
+  <th scope="row">{{with .Session}}{{.Name}} <span class="muted">{{.Starts}}–{{.Ends}}</span>{{else}}{{$p.T "door.nobooking"}} <span class="muted">{{$p.T "door.nobooking.why"}}</span>{{end}}</th>
+  <td><span class="bar" aria-hidden="true"><span class="fill w{{pct .Arrived .Expected}}"></span></span> {{.Arrived}}</td>
+  <td>{{.Expected}}</td>
+</tr>
+{{else}}
+<tr><td colspan="3">{{$p.T "nosessions"}}</td></tr>
+{{end}}
+</tbody>
+</table>
+</section>{{end}}
+
+{{define "door-matches"}}{{$p := .P}}{{if .Query}}<p class="meta" data-testid="matches">{{$p.T "door.matches" "shown" (print (len .Door.Rows)) "total" ($p.N "hh" .Total) "q" .Query}} <a href="/checkin">{{$p.T "door.all"}}</a></p>{{end}}{{end}}
+
+{{define "door-list"}}{{$p := .P}}<ul id="door-list" class="guests door">
+{{range .Door.Rows}}{{template "door-row" ($.RowCtx .)}}
+{{else}}<li>{{if $.Query}}{{$p.T "door.nomatch" "q" $.Query}}{{else}}{{$p.T "noinvitations"}}{{end}}</li>{{end}}
+</ul>{{end}}
+
+{{/* door-row is one household; .R is the row, .D the page data. Button ids
+     stay the same across swaps so htmx can put the focus back. */}}
+{{define "door-row"}}{{$p := .D.P}}{{$d := .D}}{{$r := .R}}{{$id := $r.Household.ID}}<li id="c{{$id}}" data-testid="door-row"{{if gt $r.Arrived 0}} class="is-in"{{end}}>
+<div class="g-head"><strong>{{$r.Household.Name}}</strong> <span class="badge s-{{if eq $r.Status "not replied"}}waiting{{else}}{{$r.Status}}{{end}}">{{if eq $r.Status "attending"}}{{$p.T "status.coming" "pax" ($p.Pax $r.Expected)}}{{else if eq $r.Status "declined"}}{{$p.T "status.saidno"}}{{else}}{{$p.T "status.waiting"}}{{end}}</span></div>
+<p class="muted">{{with $r.Session}}{{.Name}} {{.Starts}}–{{.Ends}} · {{end}}{{$d.Side $r.Household.Side}} · {{$p.T "upto" "n" (print $r.Household.MaxPax)}}</p>
+<p class="arrived" data-testid="arrived">{{if gt $r.Arrived 0}}<strong>{{$p.T "door.arrived" "pax" ($p.Pax $r.Arrived)}}</strong>{{with $r.OverReply}} <span class="problem">{{$p.T "door.over" "n" (print .)}}</span>{{end}}{{else}}{{$p.T "door.notyet"}}{{end}}</p>
+{{if and $d.InList (eq $d.DoneID $id)}}<p class="notice ok"{{if not $d.Fragment}} role="status"{{end}} data-testid="notice">{{$d.Notice}}</p>{{end}}
+{{if eq $d.ErrorID $id}}<p class="notice err" role="alert" id="err-{{$id}}" data-testid="error">{{$d.Error}}</p>{{end}}
+<form method="post" action="/checkin/{{$id}}" class="door-form" novalidate hx-post="/checkin/{{$id}}" hx-target="#c{{$id}}" hx-swap="outerHTML">
+<input type="hidden" name="csrf" value="{{$d.CSRF}}"><input type="hidden" name="q" value="{{$d.Query}}">
+<label class="field" for="arrived-{{$id}}">{{$p.T "door.people"}}<span class="visually-hidden"> {{$p.T "door.for" "name" $r.Household.Name}}</span></label>
+<div class="row"><input id="arrived-{{$id}}" name="arrived" type="number" inputmode="numeric" min="0" max="{{$r.Household.MaxPax}}" value="{{$r.Suggested}}"{{if eq $d.ErrorID $id}} aria-describedby="err-{{$id}}" aria-invalid="true"{{end}}><button type="submit" id="ci-{{$id}}"{{if and $d.Undone (eq $d.DoneID $id)}} autofocus{{end}}>{{if gt $r.Arrived 0}}{{$p.T "door.update"}}{{else}}{{$p.T "door.checkin"}}{{end}}<span class="visually-hidden"> {{$r.Household.Name}}</span></button></div>
+</form>
+{{if gt $r.Arrived 0}}<form method="post" action="/checkin/{{$id}}" class="door-undo" hx-post="/checkin/{{$id}}" hx-target="#c{{$id}}" hx-swap="outerHTML">
+<input type="hidden" name="csrf" value="{{$d.CSRF}}"><input type="hidden" name="q" value="{{$d.Query}}"><input type="hidden" name="action" value="undo">
+<button type="submit" class="link" id="undo-{{$id}}">{{$p.T "door.undo"}}<span class="visually-hidden"> {{$p.T "door.for" "name" $r.Household.Name}}</span></button>
+</form>{{end}}
+</li>{{end}}
+
+{{/* htmx answers. door-saved: the household's row, plus the totals and the
+     per-session table out of band (only after a save, not on an error). */}}
+{{define "door-saved"}}{{template "door-row" (.RowCtx .Row)}}{{if .Saved}}
+<div id="door-live" hx-swap-oob="innerHTML">{{template "door-live" .}}</div>
+{{template "door-sessions" .}}{{end}}{{end}}
+
+{{/* door-results: the filtered list, the match count and the switcher. */}}
+{{define "door-results"}}{{template "door-list" .}}
+<div id="door-matches" hx-swap-oob="innerHTML">{{template "door-matches" .}}</div>
+{{template "langs" .Head.AsOOB}}{{end}}

@@ -54,7 +54,7 @@ input[type=text],input[type=number]{font:inherit;padding:.5rem;border:1px solid 
 .badge{font-size:.85rem;font-weight:600;padding:.1rem .5rem;border-radius:1rem;border:1px solid var(--line)}
 .s-attending{background:#eef9f0;border-color:#1a7f37;color:#116329}.s-declined{background:#f6f8fa;color:#59636e}.s-waiting{background:#fff8c5;border-color:#9a6700;color:#7d4e00}
 .note{font-style:italic}
-.g-links{display:flex;flex-wrap:wrap;gap:1rem}.g-links a,.guests ~ p a,section > p a{color:var(--accent);font-weight:600;min-height:2.75rem;display:inline-flex;align-items:center}
+.g-links{display:flex;flex-wrap:wrap;gap:1rem}.g-links a,.guests ~ p a,section > p a,#door-matches a{color:var(--accent);font-weight:600;min-height:2.75rem;display:inline-flex;align-items:center}
 .visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .danger-zone{margin-top:2rem;padding-top:1rem;border-top:1px solid var(--line)}
 .check{display:flex;gap:.6rem;align-items:center;min-height:2.75rem;margin:.5rem 0}
@@ -77,3 +77,5 @@ input[type=file]{font:inherit;width:100%;min-height:2.75rem;padding:.4rem;border
 .langs a{color:var(--accent);min-height:2.75rem;display:inline-flex;align-items:center;padding:0 .5rem;border-radius:.4rem}
 .langs a[aria-current]{color:var(--ink);font-weight:700;text-decoration:none;background:#f6ede4}
 .langs a:focus-visible{outline:3px solid #0969da;outline-offset:2px}
+/* htmx adds .htmx-request to a form while its request runs (no inline styles: CSP). */
+.door-search.htmx-request button,.door-form.htmx-request button,.door-undo.htmx-request button{cursor:progress}
