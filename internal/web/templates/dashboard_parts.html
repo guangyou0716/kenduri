@@ -1,0 +1,55 @@
+{{/* Parts of the host dashboard (dashboard.html; separate file so the
+     defines leave no text after </html>). dash-live: every number and name that can change while the page is
+     open. A poll (HX-Request) gets this part alone; it replaces itself
+     (outerHTML), so the new ETag goes with the next poll. The polite
+     announcement is sent out of band only with changed totals (unchanged
+     ones answer 304 and nothing is swapped). */}}
+{{define "dash-live"}}{{$p := .P}}<div id="dash-live" hx-get="/" hx-trigger="every {{.LiveEvery}}, visibilitychange from:document" hx-swap="outerHTML" hx-headers="{{.LiveHeaders}}">
+{{template "dash-totals" .}}</div>{{if .Fragment}}
+<p id="dash-announce" hx-swap-oob="innerHTML">{{$p.T "dash.live.changed" "attending" (print .Summary.AttendingPax) "arrived" (print .Arrived) "waiting" (print (len .Summary.NotReplied))}}</p>{{end}}{{end}}
+
+{{define "dash-totals"}}{{$p := .P}}<section aria-labelledby="totals">
+<h2 id="totals">{{$p.T "dash.headcount"}}</h2>
+<dl class="stats">
+  <div><dt>{{$p.T "dash.attending"}}</dt><dd data-testid="attending">{{$p.T "dash.pax" "n" (print .Summary.AttendingPax)}}</dd></div>
+  <div><dt>{{$p.T "dash.replied"}}</dt><dd data-testid="replied">{{$p.T "dash.repliedof" "replied" (print .Summary.Replied) "total" (print .Summary.Households)}}</dd></div>
+  <div><dt>{{$p.T "dash.declined"}}</dt><dd data-testid="declined">{{.Summary.Declined}}</dd></div>
+  <div><dt>{{$p.T "dash.arrived"}}</dt><dd data-testid="arrived">{{$p.T "dash.pax" "n" (print .Arrived)}}</dd></div>
+</dl>
+</section>
+
+<section aria-labelledby="sessions">
+<h2 id="sessions">{{$p.T "dash.sessions"}}</h2>
+<table>
+<thead><tr><th scope="col">{{$p.T "col.session"}}</th><th scope="col">{{$p.T "col.time"}}</th><th scope="col">{{$p.T "col.booked"}}</th><th scope="col">{{$p.T "col.left"}}</th></tr></thead>
+<tbody>
+{{range .Summary.Sessions}}
+<tr data-testid="session">
+  <th scope="row">{{.Session.Name}}</th>
+  <td>{{.Session.Starts}}–{{.Session.Ends}}</td>
+  <td><span class="bar" aria-hidden="true"><span class="fill w{{pct .Taken .Session.Capacity}}"></span></span> {{.Taken}} / {{.Session.Capacity}}</td>
+  <td>{{if eq .Left 0}}<strong class="full">{{$p.T "session.full"}}</strong>{{else}}{{.Left}}{{end}}</td>
+</tr>
+{{else}}
+<tr><td colspan="4">{{$p.T "nosessions"}}</td></tr>
+{{end}}
+</tbody>
+</table>
+</section>
+
+<section aria-labelledby="sides">
+<h2 id="sides">{{$p.T "dash.bySide"}}</h2>
+<ul class="sides">
+{{range .Sides}}<li data-testid="side"><span>{{$.Side .Side}}</span> <strong>{{.Pax}}</strong> {{$p.T "dash.pax.unit"}}</li>{{end}}
+</ul>
+</section>
+
+<section aria-labelledby="waiting">
+<h2 id="waiting">{{$p.T "dash.waiting" "n" (print (len .Summary.NotReplied))}}</h2>
+{{if .Summary.NotReplied}}
+<ul class="waiting">
+{{range .Summary.NotReplied}}<li>{{.Name}} <span class="muted">· {{$.Side .Side}} · {{$p.T "upto" "n" (print .MaxPax)}}</span></li>{{end}}
+</ul>
+{{else}}<p>{{$p.T "dash.allreplied"}}</p>{{end}}
+</section>
+{{end}}

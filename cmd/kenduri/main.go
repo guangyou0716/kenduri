@@ -27,6 +27,7 @@ func main() {
 	baseURL := flag.String("base-url", "", "public address for guest links on the Guests page (default: the address the host is using)")
 	dbPath := flag.String("db", "kenduri.db", "SQLite database file")
 	doSeed := flag.Bool("seed", false, "load a made-up demo kenduri if the database is empty")
+	liveEvery := flag.Duration("live-every", web.DefaultLiveEvery, "how often an open dashboard refreshes its totals (1s to 1h)")
 	links := flag.String("links", "", "print each household's guest link using this base URL (e.g. http://127.0.0.1:8080) and exit")
 	flag.Parse()
 	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
@@ -39,7 +40,7 @@ func main() {
 	}
 	// The password comes from the environment so it stays out of shell
 	// history and process listings.
-	cfg := web.Config{HostPassword: os.Getenv("KENDURI_HOST_PASSWORD"), SecureCookie: *secureCookie, BaseURL: *baseURL}
+	cfg := web.Config{HostPassword: os.Getenv("KENDURI_HOST_PASSWORD"), SecureCookie: *secureCookie, BaseURL: *baseURL, LiveEvery: *liveEvery}
 	if err := run(*addr, *dbPath, *doSeed, cfg, log); err != nil {
 		log.Error("kenduri stopped", "err", err)
 		os.Exit(1)
@@ -79,6 +80,9 @@ func run(addr, dbPath string, doSeed bool, cfg web.Config, log *slog.Logger) err
 	h, err := web.New(st, time.Now, log, cfg)
 	if errors.Is(err, web.ErrWeakPassword) {
 		return errors.New("set KENDURI_HOST_PASSWORD to a host password of at least 12 characters")
+	}
+	if errors.Is(err, web.ErrLiveEvery) {
+		return fmt.Errorf("-live-every: %w", err)
 	}
 	if err != nil {
 		return err

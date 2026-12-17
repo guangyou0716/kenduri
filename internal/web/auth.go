@@ -36,7 +36,16 @@ type Config struct {
 	// SecureCookie marks the sign-in cookie Secure. Turn it on whenever the
 	// site is reached over HTTPS, including behind a TLS-terminating proxy.
 	SecureCookie bool
+	// LiveEvery is how often the open dashboard asks for fresh totals
+	// (htmx polling). Zero means DefaultLiveEvery.
+	LiveEvery time.Duration
 }
+
+// DefaultLiveEvery is the dashboard's refresh interval when none is set.
+const DefaultLiveEvery = 15 * time.Second
+
+// ErrLiveEvery is returned by New when LiveEvery is outside 1s..1h.
+var ErrLiveEvery = errors.New("dashboard refresh interval must be between 1s and 1h")
 
 // ErrWeakPassword is returned by New when the host password is too short.
 var ErrWeakPassword = errors.New("host password must be at least 12 characters")
