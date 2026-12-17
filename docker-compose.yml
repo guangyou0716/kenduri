@@ -1,0 +1,24 @@
+# Local try-out with a made-up demo kenduri:
+#   export KENDURI_HOST_PASSWORD='pick-a-long-password'   # at least 12 characters
+#   docker compose up --build        # http://127.0.0.1:8080
+# Data stays in the named volume kenduri-data (docker compose down -v removes it).
+services:
+  kenduri:
+    build: .
+    image: kenduri:local
+    # -seed loads the demo only when the database is empty.
+    command: ["-seed"]
+    environment:
+      KENDURI_HOST_PASSWORD: ${KENDURI_HOST_PASSWORD:?set KENDURI_HOST_PASSWORD (12+ characters)}
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - kenduri-data:/data
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+volumes:
+  kenduri-data:

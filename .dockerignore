@@ -1,0 +1,9 @@
+# Only what the Go build needs goes into the build context (no local databases,
+# no .git, no e2e node_modules).
+*
+!go.mod
+!go.sum
+!cmd/
+!internal/
+**/*.db
+**/*.db-*
