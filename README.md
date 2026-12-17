@@ -10,7 +10,7 @@ session and per side (pihak lelaki / perempuan) for the caterer.
 
 No payments, no cash gifts, no tracking. All names in the demo data are made up.
 
-![Host dashboard with sessions, places left, attendance by side and households that have not replied](docs/dashboard.png)
+![Host dashboard: headcount with people arrived at the door, sessions with places left, attendance by side and households that have not replied](docs/dashboard.png)
 
 | Guest RSVP page (phone) | After replying |
 | :---: | :---: |
@@ -18,7 +18,10 @@ No payments, no cash gifts, no tracking. All names in the demo data are made up.
 
 ## Status (honest)
 
-Early MVP: increments 1-3 of 4 and the first part of 4 (door check-in). Working now:
+A working MVP for **one event per database** with **one host password**: guest RSVP with session capacity,
+the host's guest list and CSV import, door check-in, dietary summary, tables with seat counts, a live dashboard,
+all in English, Bahasa Melayu and 中文. Not built: several events or host accounts, reminders, a hosted demo.
+Working now:
 
 - Domain rules (`internal/rsvp`): sessions with capacity, households with a pax limit and side, reply checks
   (deadline in Malaysia time, pax range, session belongs to the event, places left), headcount summary,
@@ -148,9 +151,13 @@ reach it, serve it over HTTPS (for example behind a reverse proxy) and pass `-se
 | :---: | :---: |
 | ![Host dashboard in Bahasa Melayu: headcount, sessions with places left, attending by side](docs/dashboard-ms-mobile.png) | ![Door check-in page in Simplified Chinese after checking in a household found by search](docs/checkin-zh-mobile.png) |
 
-| Door check-in (phone) | After a check-in |
+| Door check-in, searched by table (phone) | After a check-in |
 | :---: | :---: |
-| ![Door page with arrived vs expected per session, the search box and household cards with a people-arrived box](docs/checkin-mobile.png) | ![A household checked in: notice in its card, running total per session and an undo button](docs/checkin-done-mobile.png) |
+| ![Door page with arrived vs expected per session and a search for table T1 that lists its two households](docs/checkin-mobile.png) | ![A household checked in: arrived count and notice in its card, its table, an update box and an undo link](docs/checkin-done-mobile.png) |
+
+| Tables with seat counts (phone) | Dietary summary for the caterer (phone) |
+| :---: | :---: |
+| ![Tables page: each table with its seat count and how full it is (1 free, full, 1 more people than seats) and its households](docs/tables-mobile.png) | ![Dietary summary: people coming and each dietary need per session and in total, a CSV download and households with needs](docs/dietary-mobile.png) |
 
 There is no live demo: kenduri needs a server and a database, and it is not hosted anywhere.
 
@@ -251,6 +258,19 @@ npx playwright test                 # needs Go and Node 22+
 The host password for the tests comes from `KENDURI_HOST_PASSWORD`, or a made-up local default when it is not
 set; it only protects the throwaway test database. CI runs the same suite in its own job and uploads the
 Playwright report when it fails.
+
+The README screenshots in `docs/` come from the same server and made-up data. `tests/readme-shots.spec.ts` sets
+up tables, seat counts and a few check-ins, runs the same page checks and then saves the images; it is skipped
+unless asked for:
+
+```sh
+cd e2e
+KENDURI_SHOTS=1 npx playwright test readme-shots
+```
+
+It refreshes `dashboard.png`, `tables-mobile.png`, `dietary-mobile.png`, `checkin-mobile.png` and
+`checkin-done-mobile.png`; the other images were taken earlier by hand. Dates in them follow the day they were taken
+(the demo event is always 40 days ahead).
 
 ## Stack
 
