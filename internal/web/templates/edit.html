@@ -17,6 +17,19 @@
 <button type="submit">{{$p.T "edit.save"}}</button>
 </form>
 
+<section aria-labelledby="table-h" id="table" class="diet-edit">
+<h2 id="table-h">{{$p.T "table.edit.title"}}</h2>
+{{with .TableNotice}}<p class="notice ok" role="status" data-testid="table-notice">{{.}}</p>{{end}}
+{{with .TableErr}}<p class="notice err" role="alert" id="table-error" data-testid="table-error">{{.}}</p>{{end}}
+<form method="post" action="/households/{{.Row.Household.ID}}/table" class="rsvp" novalidate>
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<div><label class="field" for="table-label">{{$p.T "table.edit.label"}}</label>
+<input id="table-label" name="table" type="text" maxlength="{{.MaxTable}}" value="{{.TableIn}}" autocomplete="off" aria-describedby="table-hint{{if .TableErr}} table-error{{end}}"{{if .TableErr}} aria-invalid="true"{{end}}>
+<p class="hint" id="table-hint">{{$p.T "table.edit.hint" "max" (print .MaxTable)}}</p></div>
+<button type="submit">{{$p.T "table.edit.save"}}</button>
+</form>
+</section>
+
 <section aria-labelledby="diet-h" id="diet" class="diet-edit">
 <h2 id="diet-h">{{$p.T "diet.edit.title"}}</h2>
 {{with .DietNotice}}<p class="notice ok" role="status" data-testid="diet-notice">{{.}}</p>{{end}}

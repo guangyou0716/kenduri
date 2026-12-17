@@ -100,6 +100,9 @@ var migrations = []string{
 	ALTER TABLE replies ADD COLUMN diet_no_seafood INTEGER NOT NULL DEFAULT 0 CHECK (diet_no_seafood BETWEEN 0 AND pax);
 	ALTER TABLE replies ADD COLUMN diet_nut_allergy INTEGER NOT NULL DEFAULT 0 CHECK (diet_nut_allergy BETWEEN 0 AND pax);
 	ALTER TABLE replies ADD COLUMN diet_other TEXT NOT NULL DEFAULT '';`,
+	// 4: the host's table label for a household (seating). Existing
+	// households get none.
+	`ALTER TABLE households ADD COLUMN table_label TEXT NOT NULL DEFAULT '' CHECK (length(table_label) <= 20);`,
 }
 
 // replyColumns is the column list scanReply expects.
@@ -262,7 +265,7 @@ func isUniqueViolation(err error) bool {
 
 // Households lists an event's households by name.
 func (s *Store) Households(ctx context.Context, eventID int64) ([]rsvp.Household, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT id, event_id, code, name, side, max_pax FROM households WHERE event_id = ? ORDER BY name, id`, eventID)
+	rows, err := s.db.QueryContext(ctx, `SELECT id, event_id, code, name, side, max_pax, table_label FROM households WHERE event_id = ? ORDER BY name, id`, eventID)
 	if err != nil {
 		return nil, err
 	}
@@ -271,7 +274,7 @@ func (s *Store) Households(ctx context.Context, eventID int64) ([]rsvp.Household
 	for rows.Next() {
 		var h rsvp.Household
 		var side string
-		if err := rows.Scan(&h.ID, &h.EventID, &h.Code, &h.Name, &side, &h.MaxPax); err != nil {
+		if err := rows.Scan(&h.ID, &h.EventID, &h.Code, &h.Name, &side, &h.MaxPax, &h.Table); err != nil {
 			return nil, err
 		}
 		h.Side = rsvp.Side(side)
@@ -292,8 +295,8 @@ type querier interface {
 func householdByCode(ctx context.Context, q querier, code string) (rsvp.Household, error) {
 	var h rsvp.Household
 	var side string
-	err := q.QueryRowContext(ctx, `SELECT id, event_id, code, name, side, max_pax FROM households WHERE code = ?`,
-		rsvp.NormalizeCode(code)).Scan(&h.ID, &h.EventID, &h.Code, &h.Name, &side, &h.MaxPax)
+	err := q.QueryRowContext(ctx, `SELECT id, event_id, code, name, side, max_pax, table_label FROM households WHERE code = ?`,
+		rsvp.NormalizeCode(code)).Scan(&h.ID, &h.EventID, &h.Code, &h.Name, &side, &h.MaxPax, &h.Table)
 	if errors.Is(err, sql.ErrNoRows) {
 		return h, ErrNotFound
 	}

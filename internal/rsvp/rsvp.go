@@ -57,6 +57,8 @@ type Household struct {
 	Name    string
 	Side    Side
 	MaxPax  int // most people this invitation covers
+	// Table is the host's seating label (say "T5"); empty when none is set.
+	Table string
 }
 
 // Reply is a household's current answer. There is at most one per household;

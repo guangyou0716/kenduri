@@ -24,6 +24,12 @@ type editData struct {
 	DietIn     map[string]string // shown values: tag name or "other" -> text
 	DietErr    string
 	DietNotice string
+	// Table section: the shown label (stored, or what the host typed when
+	// it was refused), its error and the saved notice.
+	TableIn     string
+	TableErr    string
+	TableNotice string
+	MaxTable    int
 }
 
 // guestRowByID finds one household on the guest list. ok is false when the
@@ -69,6 +75,10 @@ func (s *Server) renderEdit(w http.ResponseWriter, r *http.Request, status int, 
 	if d.DietIn == nil {
 		d.DietIn = dietShown(row.Reply.Diet)
 	}
+	if d.TableErr == "" {
+		d.TableIn = row.Household.Table
+	}
+	d.MaxTable = rsvp.MaxTableLen
 	if form != nil {
 		d.Form = *form
 	} else {
@@ -82,6 +92,9 @@ func (s *Server) editPage(w http.ResponseWriter, r *http.Request, hc hostCtx) {
 	d := editData{hostCtx: hc}
 	if r.URL.Query().Get("diet") == "saved" {
 		d.DietNotice = hc.P.T("diet.edit.saved")
+	}
+	if r.URL.Query().Get("table") == "saved" {
+		d.TableNotice = hc.P.T("table.edit.saved")
 	}
 	s.renderEdit(w, r, http.StatusOK, d, nil)
 }
@@ -133,6 +146,34 @@ func (s *Server) updateDiet(w http.ResponseWriter, r *http.Request, hc hostCtx) 
 		return
 	}
 	s.renderEdit(w, r, status, editData{hostCtx: hc, DietErr: msg, DietIn: in}, nil)
+}
+
+// updateTable sets or clears the household's table label. The guest sees it
+// once coming and the door page shows it; the store cleans and checks it.
+func (s *Server) updateTable(w http.ResponseWriter, r *http.Request, hc hostCtx) {
+	_, row, ok, err := s.guestRowByID(r)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	if !ok {
+		s.hostNotFound(w, hc)
+		return
+	}
+	typed := r.PostForm.Get("table")
+	err = s.store.SetTable(r.Context(), row.Household.ID, typed)
+	switch {
+	case err == nil:
+		id := strconv.FormatInt(row.Household.ID, 10)
+		http.Redirect(w, r, "/households/"+id+"/edit?table=saved#table", http.StatusSeeOther)
+	case errors.Is(err, rsvp.ErrTableLabel):
+		msg := hc.P.T("err.table", "max", strconv.Itoa(rsvp.MaxTableLen))
+		s.renderEdit(w, r, http.StatusUnprocessableEntity, editData{hostCtx: hc, TableErr: msg, TableIn: typed}, nil)
+	case errors.Is(err, store.ErrNotFound):
+		s.hostNotFound(w, hc)
+	default:
+		s.fail(w, err)
+	}
 }
 
 func (s *Server) updateHousehold(w http.ResponseWriter, r *http.Request, hc hostCtx) {
