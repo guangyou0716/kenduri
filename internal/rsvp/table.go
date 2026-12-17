@@ -3,6 +3,7 @@ package rsvp
 import (
 	"errors"
 	"sort"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -28,6 +29,27 @@ func CleanTable(s string) (string, error) {
 	return s, nil
 }
 
+// MaxSeats is the most seats one table can have. Round banquet tables seat
+// 8 to 12; long buffet rows a few dozen.
+const MaxSeats = 50
+
+// ErrSeats means a seat count is not a whole number from 1 to MaxSeats.
+var ErrSeats = errors.New("rsvp: seats must be a whole number from 1 to 50")
+
+// ParseSeats reads the seat count typed for a table. Empty (or only white
+// space) means "no seat count" and gives 0.
+func ParseSeats(s string) (int, error) {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return 0, nil
+	}
+	n, err := strconv.Atoi(s)
+	if err != nil || n < 1 || n > MaxSeats {
+		return 0, ErrSeats
+	}
+	return n, nil
+}
+
 // TableKey is how table labels are compared: case and runs of white space
 // do not matter, so "t5" and "T5 " are the same table.
 func TableKey(label string) string {
@@ -42,6 +64,38 @@ type TableGroup struct {
 	Households []DoorRow
 	Expected   int
 	Arrived    int
+	// Seats is the seat count the host gave the table; 0 when not set.
+	Seats int
+}
+
+// Free is the seats left for people expected at the table (Seats minus
+// Expected); negative when more people are expected than there are seats.
+// Only meaningful when Seats > 0.
+func (g TableGroup) Free() int { return g.Seats - g.Expected }
+
+// Over is how many expected people have no seat: 0 when they all fit or
+// the table has no seat count.
+func (g TableGroup) Over() int {
+	if g.Seats == 0 {
+		return 0
+	}
+	return max(0, g.Expected-g.Seats)
+}
+
+// Fullness says how full a table with a seat count is: "free" (seats left),
+// "full" (exactly full) or "over" (more people expected than seats). It is
+// "" when the table has no seat count.
+func (g TableGroup) Fullness() string {
+	switch {
+	case g.Seats == 0:
+		return ""
+	case g.Expected < g.Seats:
+		return "free"
+	case g.Expected == g.Seats:
+		return "full"
+	default:
+		return "over"
+	}
 }
 
 // Coming is how many households at the table said they are coming.
@@ -63,11 +117,15 @@ type TablePlan struct {
 	Unassigned TableGroup
 	Expected   int // people expected at all tables (not counting Unassigned)
 	Arrived    int // people checked in at all tables (not counting Unassigned)
+	Seats      int // seats at the tables that have a seat count
+	Over       int // tables with more people expected than seats
 }
 
 // TableList groups the guest list by table label. arrived maps household ID
-// to people checked in; households keep the guest list order inside a table.
-func TableList(rows []GuestRow, arrived map[int64]int) TablePlan {
+// to people checked in; seats maps TableKey of a label to its seat count
+// (a key with no household at that table is ignored). Households keep the
+// guest list order inside a table.
+func TableList(rows []GuestRow, arrived map[int64]int, seats map[string]int) TablePlan {
 	var p TablePlan
 	idx := map[string]int{}
 	for _, gr := range rows {
@@ -86,7 +144,7 @@ func TableList(rows []GuestRow, arrived map[int64]int) TablePlan {
 			g = &p.Tables[i]
 		default:
 			idx[key] = len(p.Tables)
-			p.Tables = append(p.Tables, TableGroup{Label: gr.Household.Table})
+			p.Tables = append(p.Tables, TableGroup{Label: gr.Household.Table, Seats: seats[key]})
 			g = &p.Tables[len(p.Tables)-1]
 		}
 		g.Households = append(g.Households, r)
@@ -95,6 +153,12 @@ func TableList(rows []GuestRow, arrived map[int64]int) TablePlan {
 		if key != "" {
 			p.Expected += r.Expected
 			p.Arrived += r.Arrived
+		}
+	}
+	for _, g := range p.Tables {
+		p.Seats += g.Seats
+		if g.Fullness() == "over" {
+			p.Over++
 		}
 	}
 	sort.SliceStable(p.Tables, func(i, j int) bool {

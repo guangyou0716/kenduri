@@ -64,6 +64,44 @@ test('host sees households per table, finds a table at the door and gets it in t
   await checkPage(page, 'ZH tables page');
 });
 
+test('host gives tables a seat count and sees how full each is', async ({ page }) => {
+  await signIn(page);
+  await setTable(page, 'Tan family (office)', 'T1'); // 3 people coming
+  await setTable(page, 'Keluarga Tok Wan', 'T2');
+  await page.goto('/tables');
+  const t1 = page.getByRole('region', { name: 'Table T1' });
+  await expect(t1.getByTestId('table-fullness')).toHaveCount(0);
+
+  // Exactly full.
+  await t1.getByLabel('Seats at this table').fill('3');
+  await t1.getByRole('button', { name: 'Save seats Table T1' }).click();
+  await expect(page).toHaveURL(/\/tables\?seats=saved$/);
+  await expect(page.getByTestId('seats-notice')).toHaveText('Seats saved.');
+  await expect(t1.getByTestId('table-fullness')).toHaveText('3 seats · full');
+  await expect(t1.getByLabel('Seats at this table')).toHaveValue('3');
+
+  // Too few seats.
+  await t1.getByLabel('Seats at this table').fill('2');
+  await t1.getByRole('button', { name: 'Save seats Table T1' }).click();
+  await expect(t1.getByTestId('table-fullness')).toHaveText('2 seats · 1 more people than seats');
+  await expect(page.getByTestId('seats-summary')).toHaveText('Seats at tables with a count: 2 · tables with too many people: 1');
+  await checkPage(page, 'tables page with seat counts');
+
+  // A refused count stays at that table with the error.
+  await t1.getByLabel('Seats at this table').fill('99');
+  await t1.getByRole('button', { name: 'Save seats Table T1' }).click();
+  await expect(t1.getByRole('alert')).toHaveText('Seats must be a whole number from 1 to 50 (or empty).');
+  await expect(t1.getByLabel('Seats at this table')).toHaveAttribute('aria-invalid', 'true');
+  await expect(t1.getByLabel('Seats at this table')).toHaveValue('99');
+  await expect(t1.getByTestId('table-fullness')).toHaveText('2 seats · 1 more people than seats');
+  await checkPage(page, 'tables page, refused seat count');
+
+  // Chinese page.
+  await page.goto('/tables?lang=zh');
+  await expect(page.getByRole('region', { name: '桌号 T1' }).getByTestId('table-fullness')).toHaveText('2 个座位 · 超出 1 人');
+  await checkPage(page, 'ZH tables page with seat counts');
+});
+
 test.describe('without JavaScript', () => {
   test.use({ javaScriptEnabled: false });
   test('table list and door search by table in Malay', async ({ page }) => {
@@ -81,5 +119,12 @@ test.describe('without JavaScript', () => {
     await expect(page).toHaveURL(/q=meja\+3/);
     await expect(page.getByTestId('door-row')).toHaveCount(1);
     await expect(page.getByTestId('door-row')).toContainText('Tan family (office)');
+
+    // Seats save without JavaScript too.
+    await page.goto('/tables?lang=ms');
+    await t.getByLabel('Tempat duduk di meja ini').fill('10');
+    await t.getByRole('button', { name: 'Simpan tempat duduk Meja Meja 3' }).click();
+    await expect(page.getByTestId('seats-notice')).toHaveText('Tempat duduk telah disimpan.');
+    await expect(t.getByTestId('table-fullness')).toHaveText('10 tempat duduk · 7 kosong');
   });
 });

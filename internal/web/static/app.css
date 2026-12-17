@@ -91,3 +91,8 @@ input[type=file]{font:inherit;width:100%;min-height:2.75rem;padding:.4rem;border
 .diet-totals thead th:first-child{text-align:left}
 .diet-tags{margin:.2rem 0;padding-left:1.1rem}
 .guests .diet-tags li{background:none;border:0;border-radius:0;padding:0}
+.seat-form{margin:.4rem 0 .6rem;max-width:24rem}
+.seat-form .row{display:flex;gap:.5rem;align-items:stretch}
+.seat-form input[type=number]{width:5.5rem;flex:none}
+.fullness{margin:.3rem 0;font-weight:600}
+.f-free{color:#116329}.f-full{color:#7d4e00}.f-over{color:#a40e26}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -179,5 +180,135 @@ func TestTablesLanguages(t *testing.T) {
 	}
 	if _, body := do(t, h, getReq("/checkin?lang=zh", c)); !strings.Contains(body, "也可以输入桌号，例如 T5。") {
 		t.Error("ZH door hint missing")
+	}
+}
+
+// seatsOf posts a seat count for a table from the /tables page.
+func seatsOf(t *testing.T, h http.Handler, c *http.Cookie, token, table, seats string) (*http.Response, string) {
+	t.Helper()
+	return do(t, h, formReq("/tables/seats", url.Values{"csrf": {token}, "table": {table}, "seats": {seats}}, c))
+}
+
+func TestTableSeats(t *testing.T) {
+	h, st, c, token := hostServer(t, Config{})
+	pax := seatSeed(t, st)
+	rosnah, tan, tokWan := pax["Mak Cik Rosnah & family"], pax["Tan family (office)"], pax["Keluarga Tok Wan"]
+
+	// No seat count yet: a form per table, no fullness line, no seats summary.
+	_, body := do(t, h, getReq("/tables", c))
+	if strings.Count(body, `action="/tables/seats"`) != 2 || strings.Contains(body, `data-testid="table-fullness"`) || strings.Contains(body, "seats-summary") {
+		t.Fatal("seat forms before any count")
+	}
+	if !strings.Contains(body, `<label class="field" for="seats-0">Seats at this table<span class="visually-hidden"> Table T2</span></label>`) {
+		t.Error("seat field label missing")
+	}
+
+	// T2 exactly full (typed in another case), T10 one seat short.
+	res, _ := seatsOf(t, h, c, token, "t2", fmt.Sprint(rosnah+tan))
+	if res.StatusCode != http.StatusSeeOther || res.Header.Get("Location") != "/tables?seats=saved" {
+		t.Fatalf("save: %d %q", res.StatusCode, res.Header.Get("Location"))
+	}
+	if res, _ := seatsOf(t, h, c, token, "T10", fmt.Sprint(tokWan-1)); res.StatusCode != http.StatusSeeOther {
+		t.Fatalf("save T10: %d", res.StatusCode)
+	}
+	_, body = do(t, h, getReq("/tables?seats=saved", c))
+	if !strings.Contains(body, `data-testid="seats-notice">Seats saved.</p>`) {
+		t.Error("saved notice missing")
+	}
+	t2, t10 := section(t, body, "Table T2"), section(t, body, "Table T10")
+	if want := fmt.Sprintf(`class="fullness f-full" data-testid="table-fullness">%d seats · full</p>`, rosnah+tan); !strings.Contains(t2, want) {
+		t.Errorf("T2 lacks %q", want)
+	}
+	if want := fmt.Sprintf(`class="fullness f-over" data-testid="table-fullness">%d seats · 1 more people than seats</p>`, tokWan-1); !strings.Contains(t10, want) {
+		t.Errorf("T10 lacks %q", want)
+	}
+	if !strings.Contains(t2, fmt.Sprintf(`value="%d"`, rosnah+tan)) {
+		t.Error("T2 field does not show the stored count")
+	}
+	if want := fmt.Sprintf("Seats at tables with a count: %d · tables with too many people: 1", rosnah+tan+tokWan-1); !strings.Contains(body, want) {
+		t.Errorf("summary lacks %q", want)
+	}
+
+	// More seats -> free.
+	seatsOf(t, h, c, token, "T10", fmt.Sprint(tokWan+3))
+	_, body = do(t, h, getReq("/tables", c))
+	if want := fmt.Sprintf("%d seats · 3 free", tokWan+3); !strings.Contains(section(t, body, "Table T10"), want) {
+		t.Errorf("T10 lacks %q", want)
+	}
+
+	// A refused count: 422, error at that table only, typed value kept,
+	// stored count unchanged.
+	for _, bad := range []string{"0", "51", "abc", "2.5"} {
+		res, body := seatsOf(t, h, c, token, "T10", bad)
+		if res.StatusCode != http.StatusUnprocessableEntity {
+			t.Fatalf("seats %q: %d", bad, res.StatusCode)
+		}
+		t10 := section(t, body, "Table T10")
+		if !strings.Contains(t10, "Seats must be a whole number from 1 to 50 (or empty).") || !strings.Contains(t10, `aria-invalid="true"`) ||
+			!strings.Contains(t10, `value="`+bad+`"`) || !strings.Contains(t10, `aria-describedby="seats-hint-1 seats-err-1"`) {
+			t.Errorf("seats %q: error not shown at T10", bad)
+		}
+		if t2 := section(t, body, "Table T2"); strings.Contains(t2, "aria-invalid") || !strings.Contains(t2, fmt.Sprintf(`value="%d"`, rosnah+tan)) {
+			t.Errorf("seats %q: error or typed value shown at T2 too", bad)
+		}
+	}
+	if got, _ := st.TableSeats(context.Background(), 1); got["t10"] != tokWan+3 {
+		t.Errorf("refused saves changed T10 to %d", got["t10"])
+	}
+
+	// A table nobody sits at any more (moved in another tab): 409, page-level message.
+	res, body = seatsOf(t, h, c, token, "T99", "8")
+	if res.StatusCode != http.StatusConflict || !strings.Contains(body, `data-testid="seats-error">That table has no households any more`) {
+		t.Errorf("gone table: %d", res.StatusCode)
+	}
+	if res, _ := seatsOf(t, h, c, token, "", "8"); res.StatusCode != http.StatusConflict {
+		t.Errorf("empty table: %d", res.StatusCode)
+	}
+
+	// Empty clears the count.
+	seatsOf(t, h, c, token, "T2", "  ")
+	_, body = do(t, h, getReq("/tables", c))
+	if strings.Contains(section(t, body, "Table T2"), "table-fullness") {
+		t.Error("cleared T2 still shows fullness")
+	}
+}
+
+func TestTableSeatsNeedsHostAndToken(t *testing.T) {
+	h, st, c, token := hostServer(t, Config{})
+	seatSeed(t, st)
+	ok := url.Values{"csrf": {token}, "table": {"T2"}, "seats": {"8"}}
+	for name, req := range map[string]*http.Request{
+		"signed out": formReq("/tables/seats", ok, nil),
+		"no token":   formReq("/tables/seats", url.Values{"table": {"T2"}, "seats": {"8"}}, c),
+		"bad token":  formReq("/tables/seats", url.Values{"csrf": {token + "x"}, "table": {"T2"}, "seats": {"8"}}, c),
+	} {
+		if res, _ := do(t, h, req); res.StatusCode != http.StatusForbidden {
+			t.Errorf("%s: %d", name, res.StatusCode)
+		}
+	}
+	cross := formReq("/tables/seats", ok, c)
+	cross.Header.Set("Origin", "https://evil.example")
+	if res, _ := do(t, h, cross); res.StatusCode != http.StatusForbidden {
+		t.Errorf("cross-site: %d", res.StatusCode)
+	}
+	if got, _ := st.TableSeats(context.Background(), 1); len(got) != 0 {
+		t.Errorf("refused posts saved seats: %v", got)
+	}
+}
+
+func TestTableSeatsLanguages(t *testing.T) {
+	h, st, c, token := hostServer(t, Config{})
+	pax := seatSeed(t, st)
+	seatsOf(t, h, c, token, "T10", fmt.Sprint(pax["Keluarga Tok Wan"]+2))
+	for lang, want := range map[string][]string{
+		"ms": {"Tempat duduk di meja ini", "Simpan tempat duduk", fmt.Sprintf("%d tempat duduk · 2 kosong", pax["Keluarga Tok Wan"]+2)},
+		"zh": {"本桌座位数", "保存座位数", fmt.Sprintf("%d 个座位 · 空 2 个", pax["Keluarga Tok Wan"]+2)},
+	} {
+		_, body := do(t, h, getReq("/tables?lang="+lang, c))
+		for _, s := range want {
+			if !strings.Contains(body, s) {
+				t.Errorf("%s: lacks %q", lang, s)
+			}
+		}
 	}
 }
