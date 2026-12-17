@@ -31,20 +31,21 @@ func TestParseHouseholdsCSV(t *testing.T) {
 		line    int
 		name    string
 		problem string
+		code    string
 	}{
-		{2, "Keluarga Encik Contoh", ""},
-		{4, "Rakan, sekerja", ""},
-		{5, "=Kak Long", "formula"},
-		{6, "张家 · 陈家", ""},
-		{7, "", "Same name as line 2."},
-		{8, "", "Already on the guest list."},
-		{9, "", "Side must be"},
-		{10, "", "Side must be"},
-		{11, "", "from 1 to 30"},
-		{12, "", "from 1 to 30"},
-		{13, "", "Name is missing"},
-		{14, "", "formula"},
-		{15, "", "Name is missing or longer than 80"},
+		{2, "Keluarga Encik Contoh", "", ""},
+		{4, "Rakan, sekerja", "", ""},
+		{5, "=Kak Long", "formula", ProblemFormula},
+		{6, "张家 · 陈家", "", ""},
+		{7, "", "Same name as line 2.", ProblemDuplicate},
+		{8, "", "Already on the guest list.", ProblemListed},
+		{9, "", "Side must be", ProblemSide},
+		{10, "", "Side must be", ProblemSide},
+		{11, "", "from 1 to 30", ProblemPax},
+		{12, "", "from 1 to 30", ProblemPax},
+		{13, "", "Name is missing", ProblemName},
+		{14, "", "formula", ProblemFormula},
+		{15, "", "Name is missing or longer than 80", ProblemName},
 	}
 	if len(p.Rows) != len(want) {
 		t.Fatalf("got %d rows, want %d: %+v", len(p.Rows), len(want), p.Rows)
@@ -53,6 +54,12 @@ func TestParseHouseholdsCSV(t *testing.T) {
 		r := p.Rows[i]
 		if r.Line != w.line || (w.problem == "") != r.Ready() || !strings.Contains(r.Problem, w.problem) {
 			t.Errorf("row %d: line %d problem %q, want line %d problem containing %q", i, r.Line, r.Problem, w.line, w.problem)
+		}
+		if r.ProblemCode != w.code {
+			t.Errorf("row %d: problem code %q, want %q", i, r.ProblemCode, w.code)
+		}
+		if wantDup := map[bool]int{true: 2}[w.code == ProblemDuplicate]; r.DupLine != wantDup {
+			t.Errorf("row %d: dup line %d, want %d", i, r.DupLine, wantDup)
 		}
 		if w.name != "" && r.Ready() && r.Household.Name != w.name {
 			t.Errorf("row %d name %q, want %q", i, r.Household.Name, w.name)

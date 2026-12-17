@@ -2,7 +2,6 @@ package web
 
 import (
 	"errors"
-	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -12,9 +11,9 @@ import (
 )
 
 type editData struct {
-	Event     rsvp.Event
-	Row       rsvp.GuestRow
-	CSRF      string
+	Event rsvp.Event
+	Row   rsvp.GuestRow
+	hostCtx
 	Form      householdForm
 	Error     string
 	RemoveErr string
@@ -53,7 +52,7 @@ func (s *Server) renderEdit(w http.ResponseWriter, r *http.Request, status int, 
 		return
 	}
 	if !ok {
-		s.render(w, http.StatusNotFound, "notfound.html", nil)
+		s.hostNotFound(w, d.hostCtx)
 		return
 	}
 	d.Event, d.Row, d.MaxPaxCap = e, row, rsvp.MaxPaxPerHousehold
@@ -67,11 +66,11 @@ func (s *Server) renderEdit(w http.ResponseWriter, r *http.Request, status int, 
 	s.render(w, status, "edit.html", d)
 }
 
-func (s *Server) editPage(w http.ResponseWriter, r *http.Request, csrf string) {
-	s.renderEdit(w, r, http.StatusOK, editData{CSRF: csrf}, nil)
+func (s *Server) editPage(w http.ResponseWriter, r *http.Request, hc hostCtx) {
+	s.renderEdit(w, r, http.StatusOK, editData{hostCtx: hc}, nil)
 }
 
-func (s *Server) updateHousehold(w http.ResponseWriter, r *http.Request, csrf string) {
+func (s *Server) updateHousehold(w http.ResponseWriter, r *http.Request, hc hostCtx) {
 	f := householdForm{Name: r.PostForm.Get("name"), Side: r.PostForm.Get("side"), MaxPax: r.PostForm.Get("max_pax")}
 	_, row, ok, err := s.guestRowByID(r)
 	if err != nil {
@@ -79,7 +78,7 @@ func (s *Server) updateHousehold(w http.ResponseWriter, r *http.Request, csrf st
 		return
 	}
 	if !ok {
-		s.render(w, http.StatusNotFound, "notfound.html", nil)
+		s.hostNotFound(w, hc)
 		return
 	}
 	maxPax, convErr := strconv.Atoi(strings.TrimSpace(f.MaxPax))
@@ -100,29 +99,25 @@ func (s *Server) updateHousehold(w http.ResponseWriter, r *http.Request, csrf st
 		http.Redirect(w, r, "/households?updated="+id+"#h"+id, http.StatusSeeOther)
 		return
 	case errors.As(err, &below):
-		msg = fmt.Sprintf("They already replied that %s are coming. Keep the limit at %d or more, or ask them to change their reply first.", paxText(below.Pax), below.Pax)
+		msg = hc.P.T("edit.err.reply", "pax", hc.P.Pax(below.Pax), "n", strconv.Itoa(below.Pax))
 	case errors.As(err, &arrived):
-		msg = fmt.Sprintf("%s already checked in at the door. Keep the limit at %d or more, or undo the check-in first.", paxText(arrived.Arrived), arrived.Arrived)
+		msg = hc.P.T("edit.err.arrived", "pax", hc.P.Pax(arrived.Arrived), "n", strconv.Itoa(arrived.Arrived))
 	case errors.Is(err, store.ErrNotFound):
-		s.render(w, http.StatusNotFound, "notfound.html", nil)
+		s.hostNotFound(w, hc)
 		return
 	default:
-		for known, m := range householdMessages {
-			if errors.Is(err, known) {
-				msg = m
-			}
-		}
+		msg = householdMessage(hc.P, err)
 	}
 	if msg == "" {
 		s.fail(w, err)
 		return
 	}
-	s.renderEdit(w, r, http.StatusUnprocessableEntity, editData{CSRF: csrf, Error: msg}, &f)
+	s.renderEdit(w, r, http.StatusUnprocessableEntity, editData{hostCtx: hc, Error: msg}, &f)
 }
 
-func (s *Server) removeHousehold(w http.ResponseWriter, r *http.Request, csrf string) {
+func (s *Server) removeHousehold(w http.ResponseWriter, r *http.Request, hc hostCtx) {
 	if r.PostForm.Get("confirm") != "yes" {
-		s.renderEdit(w, r, http.StatusUnprocessableEntity, editData{CSRF: csrf, RemoveErr: "Tick the box to confirm, then press Remove."}, nil)
+		s.renderEdit(w, r, http.StatusUnprocessableEntity, editData{hostCtx: hc, RemoveErr: hc.P.T("edit.err.tick")}, nil)
 		return
 	}
 	_, row, ok, err := s.guestRowByID(r)
@@ -134,7 +129,7 @@ func (s *Server) removeHousehold(w http.ResponseWriter, r *http.Request, csrf st
 		err = s.store.RemoveHousehold(r.Context(), row.Household.ID)
 	}
 	if !ok || errors.Is(err, store.ErrNotFound) {
-		s.render(w, http.StatusNotFound, "notfound.html", nil)
+		s.hostNotFound(w, hc)
 		return
 	}
 	if err != nil {

@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -215,43 +216,58 @@ func TestGuestClosedNotFoundAndBadFormPerLanguage(t *testing.T) {
 	}
 }
 
-// Host pages stay English and get no switcher.
-func TestHostPagesStayEnglish(t *testing.T) {
-	h := newServer(t, true, seedTime)
-	req := getReq("/", signIn(t, h))
-	req.Header.Set("Accept-Language", "zh-CN")
-	req.AddCookie(&http.Cookie{Name: langCookie, Value: "ms"})
-	_, body := do(t, h, req)
-	if !strings.Contains(body, `<html lang="en">`) || strings.Contains(body, `class="langs"`) {
-		t.Error("host dashboard should stay English without a switcher")
-	}
-}
-
-// Every catalog key the guest templates and handlers use exists (a missing
-// key would print the key itself).
-func TestGuestTemplateKeysExist(t *testing.T) {
+// Every catalog key the templates and handlers use exists (a missing key
+// would print the key itself). Keys built at run time are listed by hand.
+func TestTemplateKeysExist(t *testing.T) {
 	p := i18n.For(i18n.EN)
-	used := map[string]bool{"lang.nav": true, "err.form": true, "footer": true, "pax.one": true, "pax.other": true}
-	for _, k := range guestMessages {
+	used := map[string]bool{"lang.nav": true, "side.bride": true, "side.groom": true, "side.family": true}
+	for _, m := range []map[error]string{guestMessages, householdMessages, importMessages} {
+		for _, k := range m {
+			used[k] = true
+		}
+	}
+	for _, k := range importProblems {
 		used[k] = true
 	}
-	re := regexp.MustCompile(`\.(T|N) "([a-z.]+)"`)
-	for _, f := range []string{"templates/guest.html", "templates/notfound.html"} {
+	tmplRe := regexp.MustCompile(`\.(T|N) "([a-z.]+)"`)
+	goRe := regexp.MustCompile(`\.(T|N)\("([a-z.]+)"`)
+	files, err := filepath.Glob("templates/*.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	goFiles, err := filepath.Glob("*.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range append(files, goFiles...) {
+		if strings.HasSuffix(f, "_test.go") {
+			continue
+		}
 		b, err := os.ReadFile(f)
 		if err != nil {
 			t.Fatal(err)
 		}
+		re := tmplRe
+		if strings.HasSuffix(f, ".go") {
+			re = goRe
+		}
 		m := re.FindAllStringSubmatch(string(b), -1)
-		if len(m) < 3 {
+		if strings.HasSuffix(f, ".html") && f != "templates/layout.html" && len(m) < 3 {
 			t.Fatalf("%s: found only %d keys, regexp out of date?", f, len(m))
 		}
 		for _, x := range m {
+			if strings.HasSuffix(x[2], ".") {
+				continue // a prefix such as "side." + value, listed above
+			}
 			if x[1] == "N" {
 				used[x[2]+".one"], used[x[2]+".other"] = true, true
 			} else {
 				used[x[2]] = true
 			}
 		}
+	}
+	if len(used) < 150 {
+		t.Fatalf("only %d keys found, scan out of date?", len(used))
 	}
 	for k := range used {
 		if p.T(k) == k {

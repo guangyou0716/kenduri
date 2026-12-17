@@ -1,0 +1,5 @@
+{{$p := .P}}{{template "doc" (.Head.WithTitle ($p.T "notfound.title"))}}
+{{template "hostnav" .}}
+<h1>{{$p.T "notfound.title"}}</h1>
+<p>{{$p.T "host.nf.body"}} <a href="/households">{{$p.T "back.guests"}}</a></p>
+{{template "docfoot" ($p.T "footer")}}

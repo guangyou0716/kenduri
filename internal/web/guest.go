@@ -51,7 +51,7 @@ var guestMessages = map[error]string{
 const maxFormBytes = 8 << 10
 
 func (s *Server) guestPage(w http.ResponseWriter, r *http.Request) {
-	p := s.guestLang(w, r, r.URL.Query().Get("lang"))
+	p := s.pageLang(w, r, r.URL.Query().Get("lang"))
 	d, ok := s.loadGuest(w, r, p)
 	if !ok {
 		return
@@ -63,14 +63,14 @@ func (s *Server) guestPage(w http.ResponseWriter, r *http.Request) {
 func (s *Server) guestSubmit(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, maxFormBytes)
 	if err := r.ParseForm(); err != nil {
-		p := s.guestLang(w, r, r.URL.Query().Get("lang"))
+		p := s.pageLang(w, r, r.URL.Query().Get("lang"))
 		http.Error(w, p.T("err.form"), http.StatusBadRequest)
 		return
 	}
 	// The form carries the language it was shown in, so the answer page and
 	// the redirect keep it even without the cookie.
 	explicit := r.PostFormValue("lang")
-	p := s.guestLang(w, r, explicit)
+	p := s.pageLang(w, r, explicit)
 	reply, formErr := parseReply(r)
 	code := r.PathValue("code")
 	if formErr == nil {

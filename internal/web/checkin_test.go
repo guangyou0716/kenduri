@@ -48,7 +48,7 @@ func TestDoorPage(t *testing.T) {
 	if n := strings.Count(body, `data-testid="door-row"`); n != 12 {
 		t.Errorf("%d rows, want all 12", n)
 	}
-	want := fmt.Sprintf("<strong>0</strong> of %d expected people have arrived · 0 of 8 coming households", attendingPax(t, st))
+	want := fmt.Sprintf("<strong>0 of %d expected people have arrived</strong> · 0 of 8 coming households", attendingPax(t, st))
 	if !strings.Contains(body, want) {
 		t.Errorf("total missing: %s", want)
 	}
@@ -117,7 +117,7 @@ func TestCheckInAndUndo(t *testing.T) {
 	if i := strings.Index(hidden, `data-testid="notice"`); i < 0 || i > strings.Index(hidden, `id="by-session"`) {
 		t.Error("notice for a hidden row should be at the top")
 	}
-	want := fmt.Sprintf("<strong>%d</strong> of %d expected people have arrived · 1 of 8 coming households", reply.Pax, attendingPax(t, st))
+	want := fmt.Sprintf("<strong>%d of %d expected people have arrived</strong> · 1 of 8 coming households", reply.Pax, attendingPax(t, st))
 	if !strings.Contains(body, want) || !strings.Contains(body, "Undo check-in") || !strings.Contains(body, ">Update<") {
 		t.Errorf("after check-in page wrong; want %s", want)
 	}
