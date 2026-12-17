@@ -66,6 +66,8 @@ test.describe('Bahasa Melayu', () => {
     await checkPage(page, 'BM door');
     await page.getByLabel('Nama atau kod jemputan').fill('pak long');
     await page.getByRole('button', { name: 'Cari', exact: true }).click();
+    // With JS the search swaps the list in place: wait for it before typing.
+    await expect(page.getByTestId('door-row')).toHaveCount(1);
     await page.getByLabel('Bilangan yang tiba untuk ' + PAK_LONG).fill('5');
     await page.getByRole('button', { name: 'Daftar masuk ' + PAK_LONG }).click();
     await expect(page.getByTestId('notice')).toHaveText(PAK_LONG + ' telah daftar masuk: 5 orang.');

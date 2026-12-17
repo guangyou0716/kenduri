@@ -19,11 +19,26 @@ type pageHead struct {
 	Lang    string
 	LangNav string
 	Langs   []langLink
+	HTMX    bool // load the vendored htmx (progressive enhancement)
+	OOB     bool // render the switcher as an htmx out-of-band swap
 }
 
 // WithTitle returns the head with the page title set (templates use it).
 func (h pageHead) WithTitle(title string) pageHead {
 	h.Title = title
+	return h
+}
+
+// WithHTMX returns the head with the htmx script and its config added.
+func (h pageHead) WithHTMX() pageHead {
+	h.HTMX = true
+	return h
+}
+
+// AsOOB returns the head for an htmx fragment that also replaces the
+// language switcher, so its links keep the search that is on screen.
+func (h pageHead) AsOOB() pageHead {
+	h.OOB = true
 	return h
 }
 

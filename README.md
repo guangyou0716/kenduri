@@ -61,6 +61,13 @@ Early MVP: increments 1-3 of 4 and the first part of 4 (door check-in). Working 
   household is read, the limit checked and the count saved in one transaction; editing an invitation cannot lower
   its limit below the people already checked in, and removing it removes its check-in. Codes are not printed on
   the door page. Host-only with the CSRF token, like every host form.
+- With JavaScript on, the door page uses [htmx](https://htmx.org) (vendored, see Stack) so the line at the door
+  keeps moving: the list filters as the host types (no Search press), and **Check in**, **Update** and **Undo**
+  replace just that household's card plus the running totals, with no page reload. Focus stays on the button
+  that was pressed (after an undo it moves to **Check in**), and the totals and notice sit in a polite live region
+  so screen readers announce them. An out-of-range count comes back as the card with its error. The posts carry
+  the same CSRF token; if the host was signed out meanwhile, the page reloads to the sign-in page. Without
+  JavaScript every form works exactly as before (plain GET search and POST-redirect-GET); htmx only adds to it.
 - Every page, for guests and for the host, is in English, Bahasa Melayu and Simplified Chinese: the guest page
   (`/i/{code}`, its errors and the not-found page) and the host's sign-in, dashboard, guest list (add, edit,
   remove), CSV import (upload, preview, confirm) and door check-in, including every error and notice. A small switcher at the top sets `?lang=en|ms|zh`, which is remembered in a cookie for a year;
@@ -77,7 +84,7 @@ Early MVP: increments 1-3 of 4 and the first part of 4 (door check-in). Working 
   working whatever language the host uses (the importer also accepts `nama`, `pihak` and `perempuan` / `lelaki` /
   `keluarga`); plain-text technical answers such as `Forbidden` (a failed CSRF check) and the 500 message.
 
-Not built yet (planned): HTMX partial updates. The server listens on `127.0.0.1` by default. To let other machines
+Not built yet (planned): live updates on the host dashboard, seating / table finder. The server listens on `127.0.0.1` by default. To let other machines
 reach it, serve it over HTTPS (for example behind a reverse proxy) and pass `-secure-cookie`.
 
 | Host sign-in (phone) | Guest list (phone) | Edit invitation (phone) | Import preview (phone) |
@@ -155,7 +162,7 @@ go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
 go test -race ./...
 ```
 
-CI runs all of the above, checks `go mod tidy`, builds a static binary and smoke-tests it (refuses to start without a host password, sign-in, dashboard, guest list and CSV, door page, a guest
+CI runs all of the above, checks `go mod tidy`, builds a static binary and smoke-tests it (refuses to start without a host password, sign-in, dashboard, guest list and CSV, door page and an htmx door search, the vendored htmx file, a guest
 link from `-links`, a reply posted with curl). A `docker` job builds the image and checks that it refuses to start without a password, serves
 `/healthz`, the sign-in page, the dashboard and a guest link, runs as uid 65532, and keeps a reply in the volume
 across a new container.
@@ -164,7 +171,9 @@ across a new container.
 
 `e2e/` drives the real server in Chromium at 390 px (phone) and 1280 px (desktop): guest reply (including a
 full session), host sign-in and sign-out, add / edit / remove an invitation, CSV import (errors, preview,
-confirm, re-import), door check-in, and the host flows in Bahasa Melayu and 中文 (sign-in error, add error,
+confirm, re-import), door check-in both with htmx (search as you type, the card and totals swap in place with no
+page load, focus kept, the htmx post carries the CSRF token, a stale post after sign-out lands on sign-in) and
+with JavaScript turned off (the same flow through plain forms and redirects), and the host flows in Bahasa Melayu and 中文 (sign-in error, add error,
 remove without the tick box, import preview, check-in and its out-of-range error). Every page checked must have 0 axe violations, no horizontal scrolling,
 touch targets at least 44 px tall, and the test fails on any console error (the deliberate 409/422 answers are
 the only exceptions).
@@ -187,7 +196,14 @@ Playwright report when it fails.
 ## Stack
 
 Go standard library (`net/http` routing, `html/template`, `embed`, `log/slog`), SQLite via
-`modernc.org/sqlite`. HTMX will be added (vendored, no CDN) with the guest page.
+`modernc.org/sqlite`. [htmx](https://htmx.org) 2.0.11 is vendored as
+`internal/web/static/vendor/htmx-2.0.11.min.js` (the npm `htmx.org@2.0.11` `dist/htmx.min.js`, sha256
+`d6fdc75f204e6bdefa99b69bf1e6d4ac69b8a364f77929f45c13476b4000f717`; Zero-Clause BSD licence alongside in
+`htmx-LICENSE.txt`) and served from the app itself, never a CDN. Only the door page loads it. Its config
+(`<meta name="htmx-config">`) keeps it inside the strict CSP: no inline indicator styles, no `eval`, no scripts
+from swapped HTML, no history snapshots in `localStorage`. Partial answers are chosen by the `HX-Request` header,
+and those responses send `Vary: HX-Request`. To upgrade, replace the file (new version in the name), update the
+`<script>` tag in `templates/layout.html` and the tests that pin the version.
 
 ## Licence
 

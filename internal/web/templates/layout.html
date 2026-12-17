@@ -4,13 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{.Title}} · kenduri</title>
-<link rel="stylesheet" href="/static/app.css">
+<link rel="stylesheet" href="/static/app.css">{{if .HTMX}}
+{{- /* htmx config: no inline indicator <style>, no eval, no scripts from
+     swapped HTML, no history snapshots in localStorage (guest names), and
+     422 answers (a refused check-in) are swapped in like the no-JS page. */}}
+<meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"allowScriptTags":false,"selfRequestsOnly":true,"historyCacheSize":0,"refreshOnHistoryMiss":true,"historyRestoreAsHxRequest":false,"responseHandling":[{"code":"204","swap":false},{"code":"[23]..","swap":true},{"code":"422","swap":true},{"code":"[45]..","swap":false,"error":true}]}'>
+<script src="/static/vendor/htmx-2.0.11.min.js" defer></script>{{end}}
 </head>
 <body>
-<header class="top"><span class="brand">kenduri</span>{{with .Langs}}
-<nav class="langs" aria-label="{{$.LangNav}}">{{range .}}<a href="{{.Href}}" lang="{{.Tag}}" hreflang="{{.Tag}}"{{if .Current}} aria-current="true"{{end}}>{{.Name}}</a>{{end}}</nav>{{end}}
+<header class="top"><span class="brand">kenduri</span>{{template "langs" .}}
 </header>
 <main>{{end}}
+{{define "langs"}}{{with .Langs}}
+<nav id="langs" class="langs" aria-label="{{$.LangNav}}"{{if $.OOB}} hx-swap-oob="true"{{end}}>{{range .}}<a href="{{.Href}}" lang="{{.Tag}}" hreflang="{{.Tag}}"{{if .Current}} aria-current="true"{{end}}>{{.Name}}</a>{{end}}</nav>{{end}}{{end}}
 {{define "docfoot"}}</main>
 <footer>{{.}}</footer>
 </body>

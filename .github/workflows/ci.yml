@@ -48,6 +48,10 @@ jobs:
           grep -q "household,side,invited_pax" "$RUNNER_TEMP/guests.csv"
           curl -fsS -b "$RUNNER_TEMP/jar" http://127.0.0.1:8099/checkin | grep -q "Door check-in"
           curl -fsS -b "$RUNNER_TEMP/jar" "http://127.0.0.1:8099/checkin?lang=ms" | grep -q "Daftar masuk di pintu"
+          curl -fsS -b "$RUNNER_TEMP/jar" -H "HX-Request: true" -o "$RUNNER_TEMP/door-part.html" "http://127.0.0.1:8099/checkin?q=pak"
+          grep -q '^<ul id="door-list"' "$RUNNER_TEMP/door-part.html"
+          curl -fsS -o "$RUNNER_TEMP/htmx.js" http://127.0.0.1:8099/static/vendor/htmx-2.0.11.min.js
+          grep -q 'version:"2.0.11"' "$RUNNER_TEMP/htmx.js"
           curl -fsS -b "$RUNNER_TEMP/jar" -H "Accept-Language: zh-CN" http://127.0.0.1:8099/households | grep -q "宾客名单"
           curl -sS -o /dev/null -w "%{http_code}" http://127.0.0.1:8099/households.csv | grep -q 303
           link="$(./bin/kenduri -db "$RUNNER_TEMP/smoke.db" -links http://127.0.0.1:8099 | grep "Surau committee" | cut -f2)"

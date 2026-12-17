@@ -229,8 +229,16 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
 func (s *Server) host(next func(http.ResponseWriter, *http.Request, hostCtx)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Add("Vary", "HX-Request")
 		sess, ok := s.auth.session(r)
 		if !ok {
+			if isHTMX(r) {
+				// A redirect would be followed inside the request and the
+				// sign-in page swapped into the list; send the browser there.
+				w.Header().Set("HX-Redirect", "/login")
+				w.WriteHeader(http.StatusNoContent)
+				return
+			}
 			http.Redirect(w, r, "/login", http.StatusSeeOther)
 			return
 		}

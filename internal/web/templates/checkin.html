@@ -1,54 +1,20 @@
-{{$p := .P}}{{template "doc" (.Head.WithTitle ($p.T "door.title"))}}
+{{$p := .P}}{{template "doc" ((.Head.WithTitle ($p.T "door.title")).WithHTMX)}}
 {{template "hostnav" .}}
 <h1>{{$p.T "door.title"}}</h1>
 <p class="meta">{{.Event.Name}} · {{$p.Date .Event.Date}}</p>
-<p class="door-total" data-testid="door-total"><strong>{{$p.T "door.total" "arrived" (print .Door.Arrived) "expected" (print .Door.Expected)}}</strong> · {{$p.T "door.households" "in" (print .Door.HouseholdsIn) "wanted" (print .Door.HouseholdsWanted)}}</p>
-{{if and .Notice (not .InList)}}<p class="notice ok" role="status" data-testid="notice">{{.Notice}}</p>{{end}}
-
-<section aria-labelledby="by-session">
-<h2 id="by-session">{{$p.T "door.bysession"}}</h2>
-<table>
-<thead><tr><th scope="col">{{$p.T "col.session"}}</th><th scope="col">{{$p.T "col.arrived"}}</th><th scope="col">{{$p.T "col.expected"}}</th></tr></thead>
-<tbody>
-{{range .Door.Counts}}
-<tr data-testid="door-session">
-  <th scope="row">{{with .Session}}{{.Name}} <span class="muted">{{.Starts}}–{{.Ends}}</span>{{else}}{{$p.T "door.nobooking"}} <span class="muted">{{$p.T "door.nobooking.why"}}</span>{{end}}</th>
-  <td><span class="bar" aria-hidden="true"><span class="fill w{{pct .Arrived .Expected}}"></span></span> {{.Arrived}}</td>
-  <td>{{.Expected}}</td>
-</tr>
-{{else}}
-<tr><td colspan="3">{{$p.T "nosessions"}}</td></tr>
-{{end}}
-</tbody>
-</table>
-</section>
+<div id="door-live" aria-live="polite" aria-atomic="true">{{template "door-live" .}}</div>
+{{template "door-sessions" .}}
 
 <section aria-labelledby="find">
 <h2 id="find">{{$p.T "door.find"}}</h2>
-<form method="get" action="/checkin" class="door-search" role="search">
+{{/* With JS, htmx filters as the host types and swaps only the list (a newer
+     search aborts an older one; Enter cancels the pending typing delay);
+     without it this is a plain GET form. */}}
+<form method="get" action="/checkin" class="door-search" role="search" hx-get="/checkin" hx-trigger="input changed delay:300ms from:#q, submit" hx-target="#door-list" hx-swap="outerHTML" hx-replace-url="true" hx-sync="this:replace">
 <label class="field" for="q">{{$p.T "door.q"}}</label>
 <div class="row"><input id="q" name="q" type="search" maxlength="80" value="{{.Query}}" autocomplete="off" enterkeyhint="search"><button type="submit">{{$p.T "door.search"}}</button></div>
 </form>
-{{if .Query}}<p class="meta" data-testid="matches">{{$p.T "door.matches" "shown" (print (len .Door.Rows)) "total" ($p.N "hh" .Total) "q" .Query}} <a href="/checkin">{{$p.T "door.all"}}</a></p>{{end}}
-<ul class="guests door">
-{{range .Door.Rows}}{{$id := .Household.ID}}
-<li id="c{{$id}}" data-testid="door-row"{{if gt .Arrived 0}} class="is-in"{{end}}>
-<div class="g-head"><strong>{{.Household.Name}}</strong> <span class="badge s-{{if eq .Status "not replied"}}waiting{{else}}{{.Status}}{{end}}">{{if eq .Status "attending"}}{{$p.T "status.coming" "pax" ($p.Pax .Expected)}}{{else if eq .Status "declined"}}{{$p.T "status.saidno"}}{{else}}{{$p.T "status.waiting"}}{{end}}</span></div>
-<p class="muted">{{with .Session}}{{.Name}} {{.Starts}}–{{.Ends}} · {{end}}{{$.Side .Household.Side}} · {{$p.T "upto" "n" (print .Household.MaxPax)}}</p>
-<p class="arrived" data-testid="arrived">{{if gt .Arrived 0}}<strong>{{$p.T "door.arrived" "pax" ($p.Pax .Arrived)}}</strong>{{with .OverReply}} <span class="problem">{{$p.T "door.over" "n" (print .)}}</span>{{end}}{{else}}{{$p.T "door.notyet"}}{{end}}</p>
-{{if and $.InList (eq $.DoneID $id)}}<p class="notice ok" role="status" data-testid="notice">{{$.Notice}}</p>{{end}}
-{{if eq $.ErrorID $id}}<p class="notice err" role="alert" id="err-{{$id}}" data-testid="error">{{$.Error}}</p>{{end}}
-<form method="post" action="/checkin/{{$id}}" class="door-form" novalidate>
-<input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="q" value="{{$.Query}}">
-<label class="field" for="arrived-{{$id}}">{{$p.T "door.people"}}<span class="visually-hidden"> {{$p.T "door.for" "name" .Household.Name}}</span></label>
-<div class="row"><input id="arrived-{{$id}}" name="arrived" type="number" inputmode="numeric" min="0" max="{{.Household.MaxPax}}" value="{{.Suggested}}"{{if eq $.ErrorID $id}} aria-describedby="err-{{$id}}" aria-invalid="true"{{end}}><button type="submit">{{if gt .Arrived 0}}{{$p.T "door.update"}}{{else}}{{$p.T "door.checkin"}}{{end}}<span class="visually-hidden"> {{.Household.Name}}</span></button></div>
-</form>
-{{if gt .Arrived 0}}<form method="post" action="/checkin/{{$id}}" class="door-undo">
-<input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="q" value="{{$.Query}}"><input type="hidden" name="action" value="undo">
-<button type="submit" class="link">{{$p.T "door.undo"}}<span class="visually-hidden"> {{$p.T "door.for" "name" .Household.Name}}</span></button>
-</form>{{end}}
-</li>
-{{else}}<li>{{if $.Query}}{{$p.T "door.nomatch" "q" $.Query}}{{else}}{{$p.T "noinvitations"}}{{end}}</li>{{end}}
-</ul>
+<div id="door-matches" aria-live="polite" aria-atomic="true">{{template "door-matches" .}}</div>
+{{template "door-list" .}}
 </section>
 {{template "docfoot" ($p.T "footer")}}
