@@ -146,6 +146,16 @@ jobs:
             kenduri:ci -seed
           for i in $(seq 1 50); do curl -fsS http://127.0.0.1:8097/healthz && break; sleep 0.2; done
           test "$(curl -sS -o /dev/null -w "%{http_code}" http://127.0.0.1:8097/healthz)" = 200
+          # The image's HEALTHCHECK runs the binary's -healthcheck; it must report healthy.
+          docker exec kenduri-ci /kenduri -healthcheck
+          for i in $(seq 1 60); do
+            h="$(docker inspect kenduri-ci --format '{{if .State.Health}}{{.State.Health.Status}}{{end}}')"
+            [ "$h" = healthy ] && break; sleep 1
+          done
+          echo "container health: $h"
+          test "$h" = healthy
+          # Nothing listening on that port: -healthcheck fails.
+          if docker exec kenduri-ci /kenduri -healthcheck -addr 127.0.0.1:9; then echo "healthcheck passed on a closed port"; exit 1; fi
           test "$(curl -sS -o /dev/null -w "%{http_code}" http://127.0.0.1:8097/login)" = 200
           curl -sS -o /dev/null -w "%{http_code} %{redirect_url}" http://127.0.0.1:8097/ | grep -q "303 http://127.0.0.1:8097/login"
           curl -fsS -c "$RUNNER_TEMP/jar" -o /dev/null --data-urlencode "password=$KENDURI_HOST_PASSWORD" http://127.0.0.1:8097/login

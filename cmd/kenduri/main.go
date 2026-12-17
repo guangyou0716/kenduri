@@ -29,8 +29,16 @@ func main() {
 	doSeed := flag.Bool("seed", false, "load a made-up demo kenduri if the database is empty")
 	liveEvery := flag.Duration("live-every", web.DefaultLiveEvery, "how often an open dashboard refreshes its totals (1s to 1h)")
 	links := flag.String("links", "", "print each household's guest link using this base URL (e.g. http://127.0.0.1:8080) and exit")
+	healthcheck := flag.Bool("healthcheck", false, "check that the server on -addr answers GET /healthz, then exit 0 (healthy) or 1 (not healthy); for container health checks")
 	flag.Parse()
 	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
+	if *healthcheck {
+		if err := checkHealth(*addr, healthTimeout); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
 	if *links != "" {
 		if err := printLinks(*dbPath, *links); err != nil {
 			log.Error("links", "err", err)

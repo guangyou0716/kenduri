@@ -29,3 +29,7 @@ EXPOSE 8080
 # (or behind an HTTPS proxy with -secure-cookie). Extra arguments are appended,
 # and a repeated flag wins, e.g. `-seed`, `-base-url https://x`, `-secure-cookie`.
 ENTRYPOINT ["/kenduri", "-addr", "0.0.0.0:8080", "-db", "/data/kenduri.db"]
+# The image has no curl or shell, so the binary checks itself: -healthcheck
+# asks GET /healthz on 127.0.0.1:8080 and exits 0 or 1. If the port is changed
+# with a repeated -addr, override this check too.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 CMD ["/kenduri", "-healthcheck"]
