@@ -119,7 +119,9 @@ Working now:
   counts the tables with too many people. The count belongs to the table label in any spelling (`t5` and `T5`);
   saving a count for a table no household has any more is refused (409), and a refused number is shown again at
   that table with the error (422). Schema 5 adds a `table_seats` table (CHECK 1..50); a test upgrades a copy of a
-  version-4 database.
+  version-4 database. When a table loses its last household (it is moved or cleared, or the household is
+  removed), its seat count is deleted in the same transaction, so a table made again later with the same label
+  starts without a count; counts left behind by earlier builds are removed when the database is opened.
 - Every page, for guests and for the host, is in English, Bahasa Melayu and Simplified Chinese: the guest page
   (`/i/{code}`, its errors and the not-found page) and the host's sign-in, dashboard, guest list (add, edit,
   remove), CSV import (upload, preview, confirm), door check-in and dietary summary, including every error and notice. A small switcher at the top sets `?lang=en|ms|zh`, which is remembered in a cookie for a year;
@@ -206,7 +208,12 @@ docker run --rm -v kenduri-data:/data kenduri -links http://127.0.0.1:8080   # p
 Arguments after the image name are added to `-addr 0.0.0.0:8080 -db /data/kenduri.db`, and a repeated flag wins,
 so `-base-url https://your.domain` and `-secure-cookie` work the same way as above. The examples publish the port
 on `127.0.0.1` only; to let other machines reach it, put an HTTPS reverse proxy in front and pass `-secure-cookie`.
-The image has no `HEALTHCHECK` (distroless has no curl); probe `GET /healthz` from your orchestrator instead.
+The image has a `HEALTHCHECK`: the distroless image has no curl or shell, so the kenduri binary checks itself.
+`/kenduri -healthcheck` sends `GET /healthz` to the server on `-addr` (a wildcard host such as `0.0.0.0` is reached
+on `127.0.0.1`), exits 0 only when it answers `200 ok` within 3 seconds, and needs neither the database nor the
+host password. `docker ps` then shows `(healthy)` or `(unhealthy)`. The check uses the default port 8080; if you
+change the port with a repeated `-addr`, override the check as well. You can also run it by hand, for example
+`docker exec <container> /kenduri -healthcheck`.
 CI builds the image (it is not pushed anywhere) and smoke-tests it read-only with all capabilities dropped.
 
 ## Develop

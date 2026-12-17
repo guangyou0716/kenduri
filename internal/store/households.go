@@ -82,14 +82,23 @@ func (s *Store) RemoveHousehold(ctx context.Context, id int64) error {
 	if _, err := tx.ExecContext(ctx, `DELETE FROM replies WHERE household_id = ?`, id); err != nil {
 		return fmt.Errorf("store: remove reply: %w", err)
 	}
-	res, err := tx.ExecContext(ctx, `DELETE FROM households WHERE id = ?`, id)
+	var eventID int64
+	var table string
+	err = tx.QueryRowContext(ctx, `SELECT event_id, table_label FROM households WHERE id = ?`, id).Scan(&eventID, &table)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrNotFound
+	}
 	if err != nil {
 		return fmt.Errorf("store: remove household: %w", err)
 	}
-	if n, err := res.RowsAffected(); err != nil {
-		return err
-	} else if n == 0 {
-		return ErrNotFound
+	if _, err := tx.ExecContext(ctx, `DELETE FROM households WHERE id = ?`, id); err != nil {
+		return fmt.Errorf("store: remove household: %w", err)
+	}
+	// If that was the table's last household, the table is gone with it.
+	if table != "" {
+		if err := dropUnusedSeats(ctx, tx, eventID); err != nil {
+			return err
+		}
 	}
 	return tx.Commit()
 }

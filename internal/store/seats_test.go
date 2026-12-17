@@ -125,3 +125,79 @@ func TestMigrateSchema4Database(t *testing.T) {
 		t.Fatalf("after reopen: %v %v", seats, err)
 	}
 }
+
+// seatRows counts every row of table_seats, orphans included.
+func seatRows(t *testing.T, s *Store) int {
+	t.Helper()
+	var n int
+	must(t, s.db.QueryRow("SELECT COUNT(*) FROM table_seats").Scan(&n))
+	return n
+}
+
+func TestSeatsGoWhenTableLosesLastHousehold(t *testing.T) {
+	f := setup(t, ":memory:", 3, 10)
+	a, b, c := f.families[0], f.families[1], f.families[2]
+	must(t, f.s.SetTable(ctx, a.ID, "T5"))
+	must(t, f.s.SetTable(ctx, b.ID, "t5"))
+	must(t, f.s.SetTable(ctx, c.ID, "T6"))
+	must(t, f.s.SetSeats(ctx, f.event.ID, "T5", 10))
+	must(t, f.s.SetSeats(ctx, f.event.ID, "T6", 8))
+
+	// Same table in another spelling keeps the count.
+	must(t, f.s.SetTable(ctx, a.ID, " T5 "))
+	// One of two households leaves: the table stays, and so does its count.
+	must(t, f.s.SetTable(ctx, a.ID, "T7"))
+	if got, _ := f.s.TableSeats(ctx, f.event.ID); got["t5"] != 10 || len(got) != 2 {
+		t.Fatalf("after one household moved: %v", got)
+	}
+	// The last one leaves: the count goes with the table.
+	must(t, f.s.SetTable(ctx, b.ID, ""))
+	if n := seatRows(t, f.s); n != 1 {
+		t.Fatalf("seat rows after T5 emptied: %d, want 1 (T6)", n)
+	}
+	// T5 comes back with a household: no old count.
+	must(t, f.s.SetTable(ctx, a.ID, "T5"))
+	if got, _ := f.s.TableSeats(ctx, f.event.ID); got["t5"] != 0 {
+		t.Errorf("new T5 got the old count back: %v", got)
+	}
+
+	// Removing the last household of a table removes its count too.
+	must(t, f.s.RemoveHousehold(ctx, c.ID))
+	if n := seatRows(t, f.s); n != 0 {
+		t.Errorf("seat rows after T6's household was removed: %d, want 0", n)
+	}
+	// Removing a household that is not there changes nothing and is still ErrNotFound.
+	if err := f.s.RemoveHousehold(ctx, c.ID); !errors.Is(err, ErrNotFound) {
+		t.Errorf("remove again: %v", err)
+	}
+	if err := f.s.SetTable(ctx, 999999, "T1"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("set table of missing household: %v", err)
+	}
+}
+
+func TestOpenDropsLeftoverSeats(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "left.db")
+	f := setup(t, path, 2, 10)
+	a, b := f.families[0], f.families[1]
+	must(t, f.s.SetTable(ctx, a.ID, "T1"))
+	must(t, f.s.SetTable(ctx, b.ID, "T2"))
+	must(t, f.s.SetSeats(ctx, f.event.ID, "T1", 10))
+	must(t, f.s.SetSeats(ctx, f.event.ID, "T2", 6))
+	// Leftovers as earlier builds wrote them: a count for a table nobody has,
+	// and one for a table of another event.
+	_, err := f.s.db.Exec("INSERT INTO table_seats (event_id, table_key, seats) VALUES (?, 't9', 4), (?, 't1', 3)", f.event.ID, f.other.EventID)
+	must(t, err)
+	must(t, f.s.Close())
+
+	s, err := Open(path)
+	must(t, err)
+	defer s.Close()
+	got, err := s.TableSeats(ctx, f.event.ID)
+	must(t, err)
+	if len(got) != 2 || got["t1"] != 10 || got["t2"] != 6 {
+		t.Errorf("after open: %v, want t1:10 t2:6", got)
+	}
+	if n := seatRows(t, s); n != 2 {
+		t.Errorf("seat rows after open: %d, want 2", n)
+	}
+}

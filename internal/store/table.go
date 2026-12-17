@@ -2,6 +2,8 @@ package store
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 
 	"github.com/guangyou0716/kenduri/internal/rsvp"
@@ -22,6 +24,15 @@ func (s *Store) SetTable(ctx context.Context, householdID int64, label string) e
 	}
 	defer tx.Rollback() //nolint:errcheck // no-op after Commit
 
+	var eventID int64
+	var before string
+	err = tx.QueryRowContext(ctx, `SELECT event_id, table_label FROM households WHERE id = ?`, householdID).Scan(&eventID, &before)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrNotFound
+	}
+	if err != nil {
+		return fmt.Errorf("store: set table: %w", err)
+	}
 	res, err := tx.ExecContext(ctx, `UPDATE households SET table_label = ? WHERE id = ?`, label, householdID)
 	if err != nil {
 		return fmt.Errorf("store: set table: %w", err)
@@ -30,6 +41,102 @@ func (s *Store) SetTable(ctx context.Context, householdID int64, label string) e
 		return err
 	} else if n == 0 {
 		return ErrNotFound
+	}
+	// Moving the last household off a table removes that table, so its seat
+	// count goes too; a table made again later with the same label starts
+	// without a count.
+	if before != "" && rsvp.TableKey(before) != rsvp.TableKey(label) {
+		if err := dropUnusedSeats(ctx, tx, eventID); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+// dropUnusedSeats deletes the seat counts of eventID's tables that no
+// household has any more. Table keys are made in Go (rsvp.TableKey folds
+// case and spaces), so the labels are compared here rather than in SQL.
+func dropUnusedSeats(ctx context.Context, tx *sql.Tx, eventID int64) error {
+	used := map[string]bool{}
+	rows, err := tx.QueryContext(ctx, `SELECT DISTINCT table_label FROM households WHERE event_id = ? AND table_label <> ''`, eventID)
+	if err != nil {
+		return fmt.Errorf("store: unused seats: %w", err)
+	}
+	for rows.Next() {
+		var l string
+		if err := rows.Scan(&l); err != nil {
+			rows.Close()
+			return err
+		}
+		used[rsvp.TableKey(l)] = true
+	}
+	if err := rows.Close(); err != nil {
+		return err
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	rows, err = tx.QueryContext(ctx, `SELECT table_key FROM table_seats WHERE event_id = ?`, eventID)
+	if err != nil {
+		return fmt.Errorf("store: unused seats: %w", err)
+	}
+	var stale []string
+	for rows.Next() {
+		var k string
+		if err := rows.Scan(&k); err != nil {
+			rows.Close()
+			return err
+		}
+		if !used[k] {
+			stale = append(stale, k)
+		}
+	}
+	if err := rows.Close(); err != nil {
+		return err
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for _, k := range stale {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM table_seats WHERE event_id = ? AND table_key = ?`, eventID, k); err != nil {
+			return fmt.Errorf("store: unused seats: %w", err)
+		}
+	}
+	return nil
+}
+
+// dropAllUnusedSeats removes seat counts left behind by earlier builds, which
+// kept a table's count after its last household moved away or was removed.
+// It runs on every open; with no leftovers it changes nothing.
+func (s *Store) dropAllUnusedSeats(ctx context.Context) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() //nolint:errcheck // no-op after Commit
+	rows, err := tx.QueryContext(ctx, `SELECT DISTINCT event_id FROM table_seats`)
+	if err != nil {
+		return fmt.Errorf("store: unused seats: %w", err)
+	}
+	var events []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return err
+		}
+		events = append(events, id)
+	}
+	if err := rows.Close(); err != nil {
+		return err
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for _, id := range events {
+		if err := dropUnusedSeats(ctx, tx, id); err != nil {
+			return err
+		}
 	}
 	return tx.Commit()
 }
