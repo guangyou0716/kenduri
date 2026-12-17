@@ -181,6 +181,14 @@ func TestHouseholdsCSV(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// A table label a spreadsheet would run as a formula too.
+	if err := st.SetTable(context.Background(), evil.ID, "-T9"); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SetTable(context.Background(), householdNamed(t, st, "Keluarga Tok Wan").ID, "T5"); err != nil {
+		t.Fatal(err)
+	}
+
 	res, body := do(t, h, getReq("/households.csv", c))
 	if res.StatusCode != 200 || res.Header.Get("Content-Type") != "text/csv; charset=utf-8" {
 		t.Fatalf("status %d type %q", res.StatusCode, res.Header.Get("Content-Type"))
@@ -195,16 +203,19 @@ func TestHouseholdsCSV(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Join(recs[0], ",") != "household,side,invited_pax,status,attending_pax,session,session_time,note,replied_at_myt" || len(recs) != 14 {
+	if strings.Join(recs[0], ",") != "household,side,invited_pax,status,attending_pax,session,session_time,table,note,replied_at_myt" || len(recs) != 14 {
 		t.Fatalf("header %v, %d records", recs[0], len(recs))
 	}
 	var found bool
 	statuses := map[string]int{}
 	for _, r := range recs[1:] {
 		statuses[r[3]]++
+		if r[0] == "Keluarga Tok Wan" && r[7] != "T5" {
+			t.Errorf("Tok Wan table column %q", r[7])
+		}
 		if strings.Contains(r[0], "HYPERLINK") {
 			found = true
-			want := []string{"'=HYPERLINK(1)", "bride", "2", "attending", "2", "Sesi 3", "15:00-17:00", "'+60 12-345 6789 call me", "2027-02-01 10:00"}
+			want := []string{"'=HYPERLINK(1)", "bride", "2", "attending", "2", "Sesi 3", "15:00-17:00", "'-T9", "'+60 12-345 6789 call me", "2027-02-01 10:00"}
 			if strings.Join(r, "|") != strings.Join(want, "|") {
 				t.Errorf("row %q\nwant %q", r, want)
 			}

@@ -55,7 +55,7 @@ Early MVP: increments 1-3 of 4 and the first part of 4 (door check-in). Working 
   checks the rows again and stores them in one transaction (all or none), each with a new invite code. Limits: 64 KB
   and 500 households per file. Needs sign-in and the CSRF token like every host form.
 - Door check-in for the host on the day (`/checkin`, made for a phone at the hall entrance): search a household
-  by any part of its name or by the start of its invite code (4+ characters, dashes optional), type how many people
+  by any part of its name, its table label or the start of its invite code (4+ characters, dashes optional), type how many people
   arrived (pre-filled with their reply) and press **Check in**; **Undo** clears it. The count is set, not added, so a
   double tap does not count twice. Up to the invitation's limit is accepted; more people than they replied is allowed
   but flagged ("1 more than replied"); households that said no or never replied can still be checked in and are
@@ -104,6 +104,12 @@ Early MVP: increments 1-3 of 4 and the first part of 4 (door check-in). Working 
   can point guests to their seats. Guests cannot set or change it. Schema version 4 adds the column; an existing
   database is upgraded when the server starts (old households get no table; a test upgrades a copy of a version-3
   database).
+- Table list (`/tables`, host only, read only): each table in natural order (`T2` before `T10`; `t5` and `T5` are
+  the same table) with its households, how many of them are coming, the people expected there (the pax of "coming"
+  replies) and the people already checked in at the door, plus a **Coming without a table** group so no coming
+  household is left without a seat. Each household links to its table form. Typing a table label in the door
+  search (say `T5`) lists that table's households; the whole label must match, so `T5` does not find `T50`. The
+  guest list CSV has a `table` column (formula-safe like every cell).
 - Every page, for guests and for the host, is in English, Bahasa Melayu and Simplified Chinese: the guest page
   (`/i/{code}`, its errors and the not-found page) and the host's sign-in, dashboard, guest list (add, edit,
   remove), CSV import (upload, preview, confirm), door check-in and dietary summary, including every error and notice. A small switcher at the top sets `?lang=en|ms|zh`, which is remembered in a cookie for a year;
@@ -120,7 +126,7 @@ Early MVP: increments 1-3 of 4 and the first part of 4 (door check-in). Working 
   working whatever language the host uses (the importer also accepts `nama`, `pihak` and `perempuan` / `lelaki` /
   `keluarga`); plain-text technical answers such as `Forbidden` (a failed CSRF check) and the 500 message.
 
-Not built yet (planned): a table list with seats per table and how full each one is. The server listens on `127.0.0.1` by default. To let other machines
+Not built yet (planned): a seat count per table and how full each one is. The server listens on `127.0.0.1` by default. To let other machines
 reach it, serve it over HTTPS (for example behind a reverse proxy) and pass `-secure-cookie`.
 
 | Host sign-in (phone) | Guest list (phone) | Edit invitation (phone) | Import preview (phone) |
@@ -210,7 +216,9 @@ full session), dietary needs (a guest enters them, the host's dietary page shows
 CSV has the row; a count above the people coming is refused in Bahasa Melayu; the same flow without JavaScript;
 the host corrects a household's numbers from the dietary page, with and without JavaScript), tables (the host
 assigns one, a too-long label is refused, the coming guest and the door card show it, also after an htmx check-in;
-in 中文 without JavaScript, and a guest who said no does not see it), host sign-in and sign-out, add / edit / remove an invitation, CSV import (errors, preview,
+in 中文 without JavaScript, and a guest who said no does not see it), the table list (households and totals per
+table, the unassigned group, a door search by table with htmx and without JavaScript in Bahasa Melayu, the table
+column in the CSV), host sign-in and sign-out, add / edit / remove an invitation, CSV import (errors, preview,
 confirm, re-import), door check-in both with htmx (search as you type, the card and totals swap in place with no
 page load, focus kept, the htmx post carries the CSRF token, a stale post after sign-out lands on sign-in) and
 with JavaScript turned off (the same flow through plain forms and redirects), the live dashboard (a guest reply

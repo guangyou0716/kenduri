@@ -24,5 +24,5 @@
 </html>{{end}}
 
 {{/* hostnav and signout take the page data, which embeds hostCtx (.P, .CSRF). */}}
-{{define "hostnav"}}<nav class="hostbar" aria-label="{{.P.T "nav.host"}}"><a href="/">{{.P.T "nav.dashboard"}}</a><a href="/households">{{.P.T "nav.guests"}}</a><a href="/checkin">{{.P.T "nav.door"}}</a><a href="/dietary">{{.P.T "nav.diet"}}</a>{{template "signout" .}}</nav>{{end}}
+{{define "hostnav"}}<nav class="hostbar" aria-label="{{.P.T "nav.host"}}"><a href="/">{{.P.T "nav.dashboard"}}</a><a href="/households">{{.P.T "nav.guests"}}</a><a href="/checkin">{{.P.T "nav.door"}}</a><a href="/dietary">{{.P.T "nav.diet"}}</a><a href="/tables">{{.P.T "nav.tables"}}</a>{{template "signout" .}}</nav>{{end}}
 {{define "signout"}}<form method="post" action="/logout" class="signout"><input type="hidden" name="csrf" value="{{.CSRF}}"><button type="submit" class="link">{{.P.T "nav.signout"}}</button></form>{{end}}
