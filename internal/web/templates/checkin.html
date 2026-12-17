@@ -12,7 +12,8 @@
      without it this is a plain GET form. */}}
 <form method="get" action="/checkin" class="door-search" role="search" hx-get="/checkin" hx-trigger="input changed delay:300ms from:#q, submit" hx-target="#door-list" hx-swap="outerHTML" hx-replace-url="true" hx-sync="this:replace">
 <label class="field" for="q">{{$p.T "door.q"}}</label>
-<div class="row"><input id="q" name="q" type="search" maxlength="80" value="{{.Query}}" autocomplete="off" enterkeyhint="search"><button type="submit">{{$p.T "door.search"}}</button></div>
+<p class="hint" id="q-hint">{{$p.T "door.q.hint"}}</p>
+<div class="row"><input id="q" name="q" type="search" aria-describedby="q-hint" maxlength="80" value="{{.Query}}" autocomplete="off" enterkeyhint="search"><button type="submit">{{$p.T "door.search"}}</button></div>
 </form>
 <div id="door-matches" aria-live="polite" aria-atomic="true">{{template "door-matches" .}}</div>
 {{template "door-list" .}}

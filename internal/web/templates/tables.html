@@ -1,0 +1,31 @@
+{{$p := .P}}{{template "doc" (.Head.WithTitle ($p.T "tables.title"))}}
+{{template "hostnav" .}}
+<h1>{{$p.T "tables.title"}}</h1>
+<p class="meta">{{.Event.Name}} · {{$p.Date .Event.Date}}</p>
+<p class="hint">{{$p.T "tables.intro"}}</p>
+<p class="meta" data-testid="tables-summary">{{$p.T "tables.summary" "tables" (print (len .Plan.Tables)) "expected" (print .Plan.Expected) "arrived" (print .Plan.Arrived)}}</p>
+
+{{range $i, $g := .Plan.Tables}}
+<section aria-labelledby="t{{$i}}" data-testid="table-group">
+<h2 id="t{{$i}}">{{$p.T "door.table" "table" $g.Label}}</h2>
+{{template "table-households" ($.Group $g)}}
+</section>
+{{else}}<p data-testid="tables-none">{{$p.T "tables.none"}}</p>{{end}}
+
+<section aria-labelledby="tun" data-testid="table-unassigned">
+<h2 id="tun">{{$p.T "tables.unassigned" "n" (print (len .Plan.Unassigned.Households))}}</h2>
+{{if .Plan.Unassigned.Households}}{{template "table-households" (.Group .Plan.Unassigned)}}{{else}}<p>{{$p.T "tables.unassigned.none"}}</p>{{end}}
+</section>
+{{template "docfoot" ($p.T "footer")}}
+
+{{define "table-households"}}{{$p := .D.P}}{{$g := .G}}
+<p class="meta" data-testid="table-counts">{{$p.T "tables.counts" "households" (print (len $g.Households)) "coming" (print $g.Coming) "expected" (print $g.Expected) "arrived" (print $g.Arrived)}}</p>
+<ul class="guests">
+{{range $g.Households}}
+<li data-testid="table-household">
+<div class="g-head"><strong>{{.Household.Name}}</strong> <span class="badge s-{{if eq .Status "not replied"}}waiting{{else}}{{.Status}}{{end}}">{{if eq .Status "attending"}}{{$p.T "status.coming" "pax" ($p.Pax .Expected)}}{{else if eq .Status "declined"}}{{$p.T "status.saidno"}}{{else}}{{$p.T "status.waiting"}}{{end}}</span></div>
+<p class="muted">{{$.D.Side .Household.Side}}{{with .Session}} · {{.Name}} {{.Starts}}–{{.Ends}}{{end}} · {{if gt .Arrived 0}}{{$p.T "door.arrived" "pax" ($p.Pax .Arrived)}}{{else}}{{$p.T "door.notyet"}}{{end}}</p>
+<p class="g-links"><a href="/households/{{.Household.ID}}/edit#table">{{if .Household.Table}}{{$p.T "guests.edit"}}{{else}}{{$p.T "tables.set"}}{{end}}<span class="visually-hidden"> {{.Household.Name}}</span></a></p>
+</li>
+{{end}}
+</ul>{{end}}

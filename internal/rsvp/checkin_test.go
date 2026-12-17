@@ -114,6 +114,20 @@ func TestMatchDoor(t *testing.T) {
 			t.Errorf("%q should not match", q)
 		}
 	}
+	tb := Household{Name: "Keluarga Rosnah", Code: "WXYZ234567", Table: "T5"}
+	for _, q := range []string{"T5", "t5", " t5 "} {
+		if !MatchDoor(tb, q) {
+			t.Errorf("table search %q should match", q)
+		}
+	}
+	for _, q := range []string{"T", "T50", "5"} {
+		if MatchDoor(tb, q) || MatchDoor(Household{Name: "X", Table: "T50"}, "T5") {
+			t.Errorf("table search %q should not match", q)
+		}
+	}
+	if !MatchDoor(Household{Name: "X", Table: "Meja  Pengantin"}, "meja pengantin") {
+		t.Error("table with spaces should match")
+	}
 	if !MatchDoor(Household{Name: "张家 · 陈家"}, "陈家") {
 		t.Error("non-Latin part of name should match")
 	}

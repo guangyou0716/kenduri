@@ -235,7 +235,7 @@ func (s *Server) householdsCSV(w http.ResponseWriter, r *http.Request, hc hostCt
 	// A UTF-8 byte order mark makes Excel read Malay and Chinese names correctly.
 	_, _ = w.Write([]byte("\ufeff"))
 	cw := csv.NewWriter(w)
-	_ = cw.Write([]string{"household", "side", "invited_pax", "status", "attending_pax", "session", "session_time", "note", "replied_at_myt"})
+	_ = cw.Write([]string{"household", "side", "invited_pax", "status", "attending_pax", "session", "session_time", "table", "note", "replied_at_myt"})
 	for _, row := range rows {
 		session, sessionTime, replied := "", "", ""
 		if row.Session != nil {
@@ -246,7 +246,7 @@ func (s *Server) householdsCSV(w http.ResponseWriter, r *http.Request, hc hostCt
 		}
 		_ = cw.Write([]string{
 			csvCell(row.Household.Name), string(row.Household.Side), strconv.Itoa(row.Household.MaxPax), string(row.Status),
-			strconv.Itoa(row.Reply.Pax), csvCell(session), sessionTime, csvCell(row.Reply.Note), replied,
+			strconv.Itoa(row.Reply.Pax), csvCell(session), sessionTime, csvCell(row.Household.Table), csvCell(row.Reply.Note), replied,
 		})
 	}
 	cw.Flush()

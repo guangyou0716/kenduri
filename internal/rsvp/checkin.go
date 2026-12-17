@@ -119,7 +119,8 @@ func NormalizeDoorQuery(q string) string {
 }
 
 // MatchDoor reports whether household h matches a door search: any part of
-// the name (ignoring case and extra spaces), or the start of the invite code
+// the name (ignoring case and extra spaces), the whole table label (ignoring
+// case, so "t5" finds table T5 but not T50), or the start of the invite code
 // (typed with or without dashes, at least 4 characters). An empty query
 // matches everyone.
 func MatchDoor(h Household, query string) bool {
@@ -128,6 +129,9 @@ func MatchDoor(h Household, query string) bool {
 		return true
 	}
 	if strings.Contains(NameKey(h.Name), q) {
+		return true
+	}
+	if t := TableKey(h.Table); t != "" && t == q {
 		return true
 	}
 	c := NormalizeCode(query)
