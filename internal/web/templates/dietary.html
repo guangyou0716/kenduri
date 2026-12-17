@@ -30,6 +30,7 @@
 <p class="muted">{{$.Side .Household.Side}}{{with .Session}} · {{.Name}} {{.Starts}}–{{.Ends}}{{end}}</p>
 {{if not $d.Empty}}<ul class="diet-tags">{{range $t := $.Tags}}{{with $d.Count $t}}<li>{{$.Diet $t}}: <strong>{{.}}</strong></li>{{end}}{{end}}{{with $d.Other}}<li>{{$p.T "diet.other.line" "text" .}}</li>{{end}}</ul>{{end}}
 {{with .Reply.Note}}<p class="note">“{{.}}”</p>{{end}}
+<p class="g-links"><a href="/households/{{.Household.ID}}/edit#diet">{{$p.T "diet.edit.link"}}<span class="visually-hidden"> {{.Household.Name}}</span></a></p>
 </li>
 {{else}}<li>{{$p.T "diet.none"}}</li>{{end}}
 </ul>

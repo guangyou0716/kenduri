@@ -90,8 +90,11 @@ Early MVP: increments 1-3 of 4 and the first part of 4 (door check-in). Working 
   listed too). **Download for the caterer (CSV)** (`/dietary.csv`) has one row per listed household
   (`household,side,session,session_time,attending_pax,vegetarian,no_beef,no_seafood,nut_allergy,other_dietary,note`);
   its number columns add up to the page's totals, and it is formula-safe and UTF-8 with BOM like the guest list
-  CSV. The host cannot edit a household's dietary numbers yet (planned); the guest changes them on their page
-  until the deadline. Schema version 3 adds the columns; an existing database is upgraded when the server
+  CSV. The guest changes them on their page until the deadline; the host can correct them at any time (say the
+  guest phoned) in the **Dietary needs** section of the invitation's edit page (each household on the dietary
+  page links there). Same rules as the guest form (each count 0 to the people coming, "other" at most 100
+  characters), CSRF-protected, checked and saved in one transaction; only a coming household has the form
+  (declining clears the needs), and the reply's time stays the guest's. Schema version 3 adds the columns; an existing database is upgraded when the server
   starts (old replies get no dietary needs; a test upgrades a copy of a version-2 database).
 - Every page, for guests and for the host, is in English, Bahasa Melayu and Simplified Chinese: the guest page
   (`/i/{code}`, its errors and the not-found page) and the host's sign-in, dashboard, guest list (add, edit,
@@ -109,7 +112,7 @@ Early MVP: increments 1-3 of 4 and the first part of 4 (door check-in). Working 
   working whatever language the host uses (the importer also accepts `nama`, `pihak` and `perempuan` / `lelaki` /
   `keluarga`); plain-text technical answers such as `Forbidden` (a failed CSRF check) and the 500 message.
 
-Not built yet (planned): host editing of a household's dietary numbers, seating / table finder. The server listens on `127.0.0.1` by default. To let other machines
+Not built yet (planned): seating / table finder. The server listens on `127.0.0.1` by default. To let other machines
 reach it, serve it over HTTPS (for example behind a reverse proxy) and pass `-secure-cookie`.
 
 | Host sign-in (phone) | Guest list (phone) | Edit invitation (phone) | Import preview (phone) |
@@ -196,7 +199,8 @@ across a new container.
 
 `e2e/` drives the real server in Chromium at 390 px (phone) and 1280 px (desktop): guest reply (including a
 full session), dietary needs (a guest enters them, the host's dietary page shows the new totals and the caterer
-CSV has the row; a count above the people coming is refused in Bahasa Melayu; the same flow without JavaScript), host sign-in and sign-out, add / edit / remove an invitation, CSV import (errors, preview,
+CSV has the row; a count above the people coming is refused in Bahasa Melayu; the same flow without JavaScript;
+the host corrects a household's numbers from the dietary page, with and without JavaScript), host sign-in and sign-out, add / edit / remove an invitation, CSV import (errors, preview,
 confirm, re-import), door check-in both with htmx (search as you type, the card and totals swap in place with no
 page load, focus kept, the htmx post carries the CSRF token, a stale post after sign-out lands on sign-in) and
 with JavaScript turned off (the same flow through plain forms and redirects), the live dashboard (a guest reply

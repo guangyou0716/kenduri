@@ -19,6 +19,11 @@ type editData struct {
 	RemoveErr string
 	MaxPaxCap int
 	Sides     []rsvp.Side
+	// Dietary needs section (only for a coming household).
+	DietTags   []rsvp.DietTag
+	DietIn     map[string]string // shown values: tag name or "other" -> text
+	DietErr    string
+	DietNotice string
 }
 
 // guestRowByID finds one household on the guest list. ok is false when the
@@ -57,6 +62,13 @@ func (s *Server) renderEdit(w http.ResponseWriter, r *http.Request, status int, 
 	}
 	d.Event, d.Row, d.MaxPaxCap = e, row, rsvp.MaxPaxPerHousehold
 	d.Sides = []rsvp.Side{rsvp.SideBride, rsvp.SideGroom, rsvp.SideFamily}
+	d.DietTags = rsvp.DietTags
+	if row.Status != rsvp.StatusAttending {
+		d.DietNotice = "" // a stale ?diet=saved link after the guest declined
+	}
+	if d.DietIn == nil {
+		d.DietIn = dietShown(row.Reply.Diet)
+	}
 	if form != nil {
 		d.Form = *form
 	} else {
@@ -67,7 +79,60 @@ func (s *Server) renderEdit(w http.ResponseWriter, r *http.Request, status int, 
 }
 
 func (s *Server) editPage(w http.ResponseWriter, r *http.Request, hc hostCtx) {
-	s.renderEdit(w, r, http.StatusOK, editData{hostCtx: hc}, nil)
+	d := editData{hostCtx: hc}
+	if r.URL.Query().Get("diet") == "saved" {
+		d.DietNotice = hc.P.T("diet.edit.saved")
+	}
+	s.renderEdit(w, r, http.StatusOK, d, nil)
+}
+
+// dietShown is the stored diet as form values (empty box for nobody).
+func dietShown(d rsvp.Diet) map[string]string {
+	in := map[string]string{"other": d.Other}
+	for _, t := range rsvp.DietTags {
+		if n := d.Count(t); n != 0 {
+			in[string(t)] = strconv.Itoa(n)
+		}
+	}
+	return in
+}
+
+// updateDiet lets the host correct a coming household's dietary counts and
+// other needs (say the guest phoned). The fields and rules are the guest
+// form's; the store re-reads the reply and checks it in one transaction.
+func (s *Server) updateDiet(w http.ResponseWriter, r *http.Request, hc hostCtx) {
+	_, row, ok, err := s.guestRowByID(r)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	if !ok {
+		s.hostNotFound(w, hc)
+		return
+	}
+	in := map[string]string{"other": r.PostForm.Get("diet_other")}
+	for _, t := range rsvp.DietTags {
+		in[string(t)] = r.PostForm.Get("diet_" + string(t))
+	}
+	d, err := parseDiet(r)
+	if err == nil {
+		err = s.store.SetDiet(r.Context(), row.Household.ID, d)
+	}
+	status, msg := http.StatusUnprocessableEntity, ""
+	switch {
+	case err == nil:
+		id := strconv.FormatInt(row.Household.ID, 10)
+		http.Redirect(w, r, "/households/"+id+"/edit?diet=saved#diet", http.StatusSeeOther)
+		return
+	case errors.Is(err, store.ErrNotAttending):
+		status, msg = http.StatusConflict, hc.P.T("diet.edit.gone")
+	case errors.Is(err, rsvp.ErrDietPax), errors.Is(err, rsvp.ErrDietOther):
+		msg = hc.P.T(guestMessage(err), "max", strconv.Itoa(rsvp.MaxDietOther))
+	default:
+		s.fail(w, err)
+		return
+	}
+	s.renderEdit(w, r, status, editData{hostCtx: hc, DietErr: msg, DietIn: in}, nil)
 }
 
 func (s *Server) updateHousehold(w http.ResponseWriter, r *http.Request, hc hostCtx) {

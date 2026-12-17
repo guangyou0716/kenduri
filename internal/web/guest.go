@@ -149,7 +149,16 @@ func parseReply(r *http.Request) (rsvp.Reply, error) {
 		}
 		reply.SessionID = id
 	}
-	// Dietary counts are optional: an empty box means nobody.
+	reply.Diet, err = parseDiet(r)
+	return reply, err
+}
+
+// parseDiet reads the dietary fields shared by the guest form and the host's
+// edit page. Counts are optional: an empty box means nobody. A malformed
+// number becomes rsvp.ErrDietPax; the counts read so far are kept.
+func parseDiet(r *http.Request) (rsvp.Diet, error) {
+	var d rsvp.Diet
+	d.Other = rsvp.CleanDietOther(r.PostFormValue("diet_other"))
 	for _, tag := range rsvp.DietTags {
 		v := strings.TrimSpace(r.PostFormValue("diet_" + string(tag)))
 		if v == "" {
@@ -157,12 +166,11 @@ func parseReply(r *http.Request) (rsvp.Reply, error) {
 		}
 		n, err := strconv.Atoi(v)
 		if err != nil {
-			return reply, rsvp.ErrDietPax
+			return d, rsvp.ErrDietPax
 		}
-		reply.Diet.Set(tag, n)
+		d.Set(tag, n)
 	}
-	reply.Diet.Other = rsvp.CleanDietOther(r.PostFormValue("diet_other"))
-	return reply, nil
+	return d, nil
 }
 
 func (s *Server) loadGuest(w http.ResponseWriter, r *http.Request, p i18n.Printer) (guestData, bool) {
