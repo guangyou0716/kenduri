@@ -458,12 +458,14 @@ var hostCatalog = map[Lang]map[string]string{
 }
 
 func init() {
-	for l, msgs := range hostCatalog {
-		for k, v := range msgs {
-			if _, dup := catalog[l][k]; dup {
-				panic("i18n: host key " + k + " is already a guest key")
+	for _, extra := range []map[Lang]map[string]string{hostCatalog, dietCatalog} {
+		for l, msgs := range extra {
+			for k, v := range msgs {
+				if _, dup := catalog[l][k]; dup {
+					panic("i18n: key " + k + " is defined twice")
+				}
+				catalog[l][k] = v
 			}
-			catalog[l][k] = v
 		}
 	}
 }

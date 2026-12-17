@@ -93,6 +93,30 @@ var migrations = []string{
 		arrived INTEGER NOT NULL CHECK (arrived > 0),
 		updated_at TEXT NOT NULL
 	);`,
+	// 3: dietary details of a reply (people per tag, plus a short free text).
+	// Existing replies get zeros and an empty text.
+	`ALTER TABLE replies ADD COLUMN diet_vegetarian INTEGER NOT NULL DEFAULT 0 CHECK (diet_vegetarian BETWEEN 0 AND pax);
+	ALTER TABLE replies ADD COLUMN diet_no_beef INTEGER NOT NULL DEFAULT 0 CHECK (diet_no_beef BETWEEN 0 AND pax);
+	ALTER TABLE replies ADD COLUMN diet_no_seafood INTEGER NOT NULL DEFAULT 0 CHECK (diet_no_seafood BETWEEN 0 AND pax);
+	ALTER TABLE replies ADD COLUMN diet_nut_allergy INTEGER NOT NULL DEFAULT 0 CHECK (diet_nut_allergy BETWEEN 0 AND pax);
+	ALTER TABLE replies ADD COLUMN diet_other TEXT NOT NULL DEFAULT '';`,
+}
+
+// replyColumns is the column list scanReply expects.
+const replyColumns = `r.household_id, r.attending, r.pax, COALESCE(r.session_id, 0), r.note,
+	r.diet_vegetarian, r.diet_no_beef, r.diet_no_seafood, r.diet_nut_allergy, r.diet_other, r.updated_at`
+
+func scanReply(row rowScanner) (rsvp.Reply, error) {
+	var r rsvp.Reply
+	var updated string
+	d := &r.Diet
+	if err := row.Scan(&r.HouseholdID, &r.Attending, &r.Pax, &r.SessionID, &r.Note,
+		&d.Vegetarian, &d.NoBeef, &d.NoSeafood, &d.NutAllergy, &d.Other, &updated); err != nil {
+		return r, err
+	}
+	var err error
+	r.UpdatedAt, err = parseTime(updated)
+	return r, err
 }
 
 func (s *Store) migrate(ctx context.Context) error {
@@ -279,7 +303,7 @@ func householdByCode(ctx context.Context, q querier, code string) (rsvp.Househol
 
 // Replies lists all replies for an event.
 func (s *Store) Replies(ctx context.Context, eventID int64) ([]rsvp.Reply, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT r.household_id, r.attending, r.pax, COALESCE(r.session_id, 0), r.note, r.updated_at
+	rows, err := s.db.QueryContext(ctx, `SELECT `+replyColumns+`
 		FROM replies r JOIN households h ON h.id = r.household_id WHERE h.event_id = ?`, eventID)
 	if err != nil {
 		return nil, err
@@ -287,12 +311,8 @@ func (s *Store) Replies(ctx context.Context, eventID int64) ([]rsvp.Reply, error
 	defer rows.Close()
 	var out []rsvp.Reply
 	for rows.Next() {
-		var r rsvp.Reply
-		var updated string
-		if err := rows.Scan(&r.HouseholdID, &r.Attending, &r.Pax, &r.SessionID, &r.Note, &updated); err != nil {
-			return nil, err
-		}
-		if r.UpdatedAt, err = parseTime(updated); err != nil {
+		r, err := scanReply(rows)
+		if err != nil {
 			return nil, err
 		}
 		out = append(out, r)
@@ -302,18 +322,14 @@ func (s *Store) Replies(ctx context.Context, eventID int64) ([]rsvp.Reply, error
 
 // Reply returns a household's current reply; ok is false when it has not replied.
 func (s *Store) Reply(ctx context.Context, householdID int64) (r rsvp.Reply, ok bool, err error) {
-	var updated string
-	err = s.db.QueryRowContext(ctx, `SELECT household_id, attending, pax, COALESCE(session_id, 0), note, updated_at
-		FROM replies WHERE household_id = ?`, householdID).
-		Scan(&r.HouseholdID, &r.Attending, &r.Pax, &r.SessionID, &r.Note, &updated)
+	r, err = scanReply(s.db.QueryRowContext(ctx, `SELECT `+replyColumns+` FROM replies r WHERE r.household_id = ?`, householdID))
 	if errors.Is(err, sql.ErrNoRows) {
-		return r, false, nil
+		return rsvp.Reply{}, false, nil
 	}
 	if err != nil {
 		return r, false, err
 	}
-	r.UpdatedAt, err = parseTime(updated)
-	return r, err == nil, err
+	return r, true, nil
 }
 
 // SubmitReply records (or replaces) the reply of the household with the given
@@ -359,11 +375,17 @@ func (s *Store) SubmitReply(ctx context.Context, code string, r rsvp.Reply, now 
 	if r.Attending {
 		sessionID = r.SessionID
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO replies (household_id, attending, pax, session_id, note, updated_at)
-		VALUES (?,?,?,?,?,?)
+	d := r.Diet
+	if _, err := tx.ExecContext(ctx, `INSERT INTO replies (household_id, attending, pax, session_id, note,
+			diet_vegetarian, diet_no_beef, diet_no_seafood, diet_nut_allergy, diet_other, updated_at)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?)
 		ON CONFLICT(household_id) DO UPDATE SET attending = excluded.attending, pax = excluded.pax,
-			session_id = excluded.session_id, note = excluded.note, updated_at = excluded.updated_at`,
-		h.ID, r.Attending, r.Pax, sessionID, r.Note, fmtTime(now)); err != nil {
+			session_id = excluded.session_id, note = excluded.note,
+			diet_vegetarian = excluded.diet_vegetarian, diet_no_beef = excluded.diet_no_beef,
+			diet_no_seafood = excluded.diet_no_seafood, diet_nut_allergy = excluded.diet_nut_allergy,
+			diet_other = excluded.diet_other, updated_at = excluded.updated_at`,
+		h.ID, r.Attending, r.Pax, sessionID, r.Note,
+		d.Vegetarian, d.NoBeef, d.NoSeafood, d.NutAllergy, d.Other, fmtTime(now)); err != nil {
 		return h, fmt.Errorf("store: save reply: %w", err)
 	}
 	return h, tx.Commit()

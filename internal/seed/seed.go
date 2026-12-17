@@ -74,15 +74,18 @@ func Load(ctx context.Context, st *store.Store, now time.Time) (bool, error) {
 	replies := []struct {
 		i, pax, session int // session index; pax 0 = declined
 		note            string
+		diet            rsvp.Diet
 	}{
-		{0, 6, 0, ""}, {1, 5, 0, "2 kanak-kanak"}, {2, 3, 1, "1 vegetarian"}, {3, 4, 1, ""},
-		{4, 5, 0, ""}, {5, 0, 0, "Outstation that weekend, sorry!"}, {6, 4, 2, ""}, {7, 8, 1, ""},
-		{9, 2, 0, ""},
+		{0, 6, 0, "", rsvp.Diet{NoBeef: 2}}, {1, 5, 0, "2 kanak-kanak", rsvp.Diet{}},
+		{2, 3, 1, "", rsvp.Diet{Vegetarian: 1}}, {3, 4, 1, "", rsvp.Diet{NoSeafood: 1}},
+		{4, 5, 0, "", rsvp.Diet{}}, {5, 0, 0, "Outstation that weekend, sorry!", rsvp.Diet{}},
+		{6, 4, 2, "", rsvp.Diet{NutAllergy: 1, Other: "1 tidak makan pedas"}}, {7, 8, 1, "", rsvp.Diet{}},
+		{9, 2, 0, "", rsvp.Diet{}},
 	}
 	for _, r := range replies {
 		reply := rsvp.Reply{Note: r.note}
 		if r.pax > 0 {
-			reply = rsvp.Reply{Attending: true, Pax: r.pax, SessionID: sessions[r.session].ID, Note: r.note}
+			reply = rsvp.Reply{Attending: true, Pax: r.pax, SessionID: sessions[r.session].ID, Note: r.note, Diet: r.diet}
 		}
 		if _, err := st.SubmitReply(ctx, hs[r.i].Code, reply, now); err != nil {
 			return false, fmt.Errorf("seed reply %d: %w", r.i, err)

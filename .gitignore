@@ -3,3 +3,5 @@
 *.db
 *.db-*
 /tmp/
+# Test fixture: a made-up demo database from an older schema (upgrade test).
+!internal/store/testdata/*.db
