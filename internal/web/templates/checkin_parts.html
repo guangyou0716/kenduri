@@ -32,6 +32,7 @@
      stay the same across swaps so htmx can put the focus back. */}}
 {{define "door-row"}}{{$p := .D.P}}{{$d := .D}}{{$r := .R}}{{$id := $r.Household.ID}}<li id="c{{$id}}" data-testid="door-row"{{if gt $r.Arrived 0}} class="is-in"{{end}}>
 <div class="g-head"><strong>{{$r.Household.Name}}</strong> <span class="badge s-{{if eq $r.Status "not replied"}}waiting{{else}}{{$r.Status}}{{end}}">{{if eq $r.Status "attending"}}{{$p.T "status.coming" "pax" ($p.Pax $r.Expected)}}{{else if eq $r.Status "declined"}}{{$p.T "status.saidno"}}{{else}}{{$p.T "status.waiting"}}{{end}}</span></div>
+{{with $r.Household.Table}}<p class="door-table" data-testid="door-table">{{$p.T "door.table" "table" .}}</p>{{end}}
 <p class="muted">{{with $r.Session}}{{.Name}} {{.Starts}}–{{.Ends}} · {{end}}{{$d.Side $r.Household.Side}} · {{$p.T "upto" "n" (print $r.Household.MaxPax)}}</p>
 <p class="arrived" data-testid="arrived">{{if gt $r.Arrived 0}}<strong>{{$p.T "door.arrived" "pax" ($p.Pax $r.Arrived)}}</strong>{{with $r.OverReply}} <span class="problem">{{$p.T "door.over" "n" (print .)}}</span>{{end}}{{else}}{{$p.T "door.notyet"}}{{end}}</p>
 {{if and $d.InList (eq $d.DoneID $id)}}<p class="notice ok"{{if not $d.Fragment}} role="status"{{end}} data-testid="notice">{{$d.Notice}}</p>{{end}}

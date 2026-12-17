@@ -45,8 +45,8 @@ func (s *Store) SetArrived(ctx context.Context, eventID, householdID int64, arri
 
 	var h rsvp.Household
 	var side string
-	err = tx.QueryRowContext(ctx, `SELECT id, event_id, code, name, side, max_pax FROM households WHERE id = ? AND event_id = ?`,
-		householdID, eventID).Scan(&h.ID, &h.EventID, &h.Code, &h.Name, &side, &h.MaxPax)
+	err = tx.QueryRowContext(ctx, `SELECT id, event_id, code, name, side, max_pax, table_label FROM households WHERE id = ? AND event_id = ?`,
+		householdID, eventID).Scan(&h.ID, &h.EventID, &h.Code, &h.Name, &side, &h.MaxPax, &h.Table)
 	if errors.Is(err, sql.ErrNoRows) {
 		return h, ErrNotFound
 	}

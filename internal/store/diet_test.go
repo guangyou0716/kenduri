@@ -75,7 +75,7 @@ func TestMigrateSchema2Database(t *testing.T) {
 	must(t, err)
 	var v int
 	must(t, s.db.QueryRow("PRAGMA user_version").Scan(&v))
-	if v != 3 || len(migrations) != 3 {
+	if v != len(migrations) || v < 3 {
 		t.Fatalf("schema %d after upgrade (migrations %d)", v, len(migrations))
 	}
 	e, err := s.FirstEvent(ctx)

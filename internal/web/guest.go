@@ -32,6 +32,9 @@ type guestData struct {
 	Error     string
 	PaxRange  []int
 	DietTags  []rsvp.DietTag
+	// Table is the host's table label, shown only while the stored reply
+	// says the household is coming.
+	Table string
 	// P prints the page in the guest's language; Head carries the html lang
 	// and the language switcher.
 	P    i18n.Printer
@@ -201,6 +204,9 @@ func (s *Server) loadGuest(w http.ResponseWriter, r *http.Request, p i18n.Printe
 	}
 	d := guestData{Event: e, Household: h, Reply: reply, Replied: replied, Closed: !s.now().Before(e.Deadline),
 		P: p, Head: guestHead(p, e.Name), DietTags: rsvp.DietTags}
+	if replied && reply.Attending {
+		d.Table = h.Table
+	}
 	for _, sc := range sum.Sessions {
 		left := sc.Session.Capacity - sc.Taken
 		chosen := replied && reply.Attending && reply.SessionID == sc.Session.ID

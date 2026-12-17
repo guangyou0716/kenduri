@@ -458,7 +458,7 @@ var hostCatalog = map[Lang]map[string]string{
 }
 
 func init() {
-	for _, extra := range []map[Lang]map[string]string{hostCatalog, dietCatalog} {
+	for _, extra := range []map[Lang]map[string]string{hostCatalog, dietCatalog, tableCatalog} {
 		for l, msgs := range extra {
 			for k, v := range msgs {
 				if _, dup := catalog[l][k]; dup {

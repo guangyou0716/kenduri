@@ -10,6 +10,7 @@
 <p class="current" data-testid="current">{{$p.T "current.label"}}
 {{if .Reply.Attending}}<strong>{{$p.T "current.coming"}}</strong>{{$p.T "list.sep"}}{{$p.Pax .Reply.Pax}}{{range .Sessions}}{{if .Chosen}}{{$p.T "list.sep"}}{{$p.T "session.time" "name" .Session.Name "from" .Session.Starts "to" .Session.Ends}}{{end}}{{end}}{{else}}<strong>{{$p.T "current.notcoming"}}</strong>{{end}}{{$p.T "sentence.end"}}</p>
 {{end}}
+{{with .Table}}<p class="current" data-testid="table">{{$p.T "table.yours"}} <strong>{{.}}</strong></p>{{end}}
 
 {{if .Closed}}
 <p class="notice" data-testid="closed">{{$p.T "closed" "deadline" ($p.DateTime .Event.Deadline)}}</p>
