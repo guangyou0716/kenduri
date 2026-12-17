@@ -68,7 +68,7 @@ func TestDashboard(t *testing.T) {
 	}
 	for _, want := range []string{
 		"Majlis Perkahwinan Aina &amp; Hakim",
-		"2027-03-13",                          // seed date = seedTime + 40 days
+		"Saturday, 13 March 2027",             // seed date = seedTime + 40 days
 		"Replies close 3 Mar 2027, 00:00 MYT", // 10 days before, midnight Malaysia time
 		`data-testid="attending">37 pax`,
 		`data-testid="replied">9 of 12 invitations`,

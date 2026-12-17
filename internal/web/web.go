@@ -10,7 +10,6 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
-	"strconv"
 	"time"
 
 	"github.com/guangyou0716/kenduri/internal/rsvp"
@@ -27,14 +26,7 @@ var staticFS embed.FS
 // host's tzdata.
 var myt = time.FixedZone("MYT", 8*3600)
 
-var sideLabels = map[rsvp.Side]string{
-	rsvp.SideBride:  "Bride's side (pihak perempuan)",
-	rsvp.SideGroom:  "Groom's side (pihak lelaki)",
-	rsvp.SideFamily: "Family / both",
-}
-
 var funcs = template.FuncMap{
-	"myt": fmtMYT,
 	"pct": func(taken, capacity int) int {
 		if capacity <= 0 {
 			return 0
@@ -45,20 +37,6 @@ var funcs = template.FuncMap{
 		}
 		return p
 	},
-	"sideLabel": func(s rsvp.Side) string { return sideLabels[s] },
-	"pax":       paxText,
-	"plural":    plural,
-	// englishHead feeds the shared "doc" template on the English-only host pages.
-	"englishHead": englishHead,
-}
-
-func fmtMYT(t time.Time) string { return t.In(myt).Format("2 Jan 2006, 15:04") + " MYT" }
-
-func paxText(n int) string {
-	if n == 1 {
-		return "1 person"
-	}
-	return strconv.Itoa(n) + " people"
 }
 
 // Server holds what the handlers need.
@@ -128,7 +106,7 @@ type dashboardData struct {
 	Summary rsvp.Summary
 	Sides   []sideCount
 	Closed  bool
-	CSRF    string
+	hostCtx
 }
 
 type sideCount struct {
@@ -136,11 +114,11 @@ type sideCount struct {
 	Pax  int
 }
 
-func (s *Server) dashboard(w http.ResponseWriter, r *http.Request, csrf string) {
+func (s *Server) dashboard(w http.ResponseWriter, r *http.Request, hc hostCtx) {
 	ctx := r.Context()
 	e, err := s.store.FirstEvent(ctx)
 	if errors.Is(err, store.ErrNotFound) {
-		s.render(w, http.StatusOK, "empty.html", csrf)
+		s.render(w, http.StatusOK, "empty.html", hc)
 		return
 	}
 	if err != nil {
@@ -152,7 +130,7 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request, csrf string) 
 		s.fail(w, err)
 		return
 	}
-	d := dashboardData{Event: e, Summary: sum, Closed: !s.now().Before(e.Deadline), CSRF: csrf}
+	d := dashboardData{Event: e, Summary: sum, Closed: !s.now().Before(e.Deadline), hostCtx: hc}
 	for _, side := range []rsvp.Side{rsvp.SideBride, rsvp.SideGroom, rsvp.SideFamily} {
 		d.Sides = append(d.Sides, sideCount{Side: side, Pax: sum.AttendingBySide[side]})
 	}

@@ -1,12 +1,12 @@
-{{template "head" "Host sign in"}}
-<h1>Host sign in</h1>
-<p class="meta">Guests do not need this page: they use the link in their invitation.</p>
+{{$p := .P}}{{template "doc" (.Head.WithTitle ($p.T "login.title"))}}
+<h1>{{$p.T "login.title"}}</h1>
+<p class="meta">{{$p.T "login.meta"}}</p>
 {{with .Error}}<p class="notice err" role="alert" id="login-error">{{.}}</p>{{end}}
 <form class="rsvp" method="post" action="/login">
 <div>
-<label class="field" for="password">Host password</label>
+<label class="field" for="password">{{$p.T "login.password"}}</label>
 <input id="password" name="password" type="password" autocomplete="current-password" required{{if .Error}} aria-describedby="login-error" aria-invalid="true"{{end}} autofocus>
 </div>
-<button type="submit">Sign in</button>
+<button type="submit">{{$p.T "login.submit"}}</button>
 </form>
-{{template "foot"}}
+{{template "docfoot" ($p.T "footer")}}

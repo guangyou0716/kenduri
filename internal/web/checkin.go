@@ -2,7 +2,6 @@ package web
 
 import (
 	"errors"
-	"fmt"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -13,11 +12,11 @@ import (
 )
 
 type doorData struct {
-	Event   rsvp.Event
-	Door    rsvp.Door
-	Total   int // households on the guest list
-	Query   string
-	CSRF    string
+	Event rsvp.Event
+	Door  rsvp.Door
+	Total int // households on the guest list
+	Query string
+	hostCtx
 	Notice  string
 	DoneID  int64 // household the notice belongs to
 	InList  bool  // that household is on the page, so the notice is shown in its row
@@ -25,10 +24,10 @@ type doorData struct {
 	ErrorID int64 // household the error belongs to
 }
 
-func (s *Server) doorPage(w http.ResponseWriter, r *http.Request, csrf string) {
+func (s *Server) doorPage(w http.ResponseWriter, r *http.Request, hc hostCtx) {
 	q := rsvp.NormalizeDoorQuery(r.URL.Query().Get("q"))
 	done, _ := strconv.ParseInt(r.URL.Query().Get("done"), 10, 64)
-	s.renderDoor(w, r, http.StatusOK, doorData{CSRF: csrf, Query: q}, done)
+	s.renderDoor(w, r, http.StatusOK, doorData{hostCtx: hc, Query: q}, done)
 }
 
 // renderDoor shows the door page. done is the household just saved (0 for
@@ -38,7 +37,7 @@ func (s *Server) doorPage(w http.ResponseWriter, r *http.Request, csrf string) {
 func (s *Server) renderDoor(w http.ResponseWriter, r *http.Request, status int, d doorData, done int64) {
 	e, rows, err := s.loadGuestList(r)
 	if errors.Is(err, store.ErrNotFound) {
-		s.render(w, http.StatusOK, "empty.html", d.CSRF)
+		s.render(w, http.StatusOK, "empty.html", d.hostCtx)
 		return
 	}
 	if err != nil {
@@ -68,9 +67,9 @@ func (s *Server) renderDoor(w http.ResponseWriter, r *http.Request, status int, 
 				continue
 			}
 			if n := arrived[done]; n > 0 {
-				d.Notice = fmt.Sprintf("Checked in %s: %s.", row.Household.Name, paxText(n))
+				d.Notice = d.P.T("door.done", "name", row.Household.Name, "pax", d.P.Pax(n))
 			} else {
-				d.Notice = "Undid the check-in for " + row.Household.Name + "."
+				d.Notice = d.P.T("door.undone", "name", row.Household.Name)
 			}
 		}
 	}
@@ -79,11 +78,11 @@ func (s *Server) renderDoor(w http.ResponseWriter, r *http.Request, status int, 
 
 // checkIn sets how many people of a household have arrived. The "undo"
 // button sends action=undo, which clears it.
-func (s *Server) checkIn(w http.ResponseWriter, r *http.Request, csrf string) {
+func (s *Server) checkIn(w http.ResponseWriter, r *http.Request, hc hostCtx) {
 	q := rsvp.NormalizeDoorQuery(r.PostForm.Get("q"))
 	id, convErr := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if convErr != nil {
-		s.render(w, http.StatusNotFound, "notfound.html", nil)
+		s.hostNotFound(w, hc)
 		return
 	}
 	arrived := 0
@@ -96,7 +95,7 @@ func (s *Server) checkIn(w http.ResponseWriter, r *http.Request, csrf string) {
 	}
 	e, err := s.store.FirstEvent(r.Context())
 	if errors.Is(err, store.ErrNotFound) {
-		s.render(w, http.StatusNotFound, "notfound.html", nil)
+		s.hostNotFound(w, hc)
 		return
 	}
 	if err != nil {
@@ -112,10 +111,10 @@ func (s *Server) checkIn(w http.ResponseWriter, r *http.Request, csrf string) {
 		}
 		http.Redirect(w, r, "/checkin?"+v.Encode()+"#c"+strconv.FormatInt(id, 10), http.StatusSeeOther)
 	case errors.Is(err, store.ErrNotFound):
-		s.render(w, http.StatusNotFound, "notfound.html", nil)
+		s.hostNotFound(w, hc)
 	case errors.Is(err, rsvp.ErrArrivedRange):
-		msg := fmt.Sprintf("Type a number from 0 to %d for %s (their invitation is for up to %s).", h.MaxPax, h.Name, paxText(h.MaxPax))
-		s.renderDoor(w, r, http.StatusUnprocessableEntity, doorData{CSRF: csrf, Query: q, Error: msg, ErrorID: id}, 0)
+		msg := hc.P.T("door.err.range", "max", strconv.Itoa(h.MaxPax), "name", h.Name, "pax", hc.P.Pax(h.MaxPax))
+		s.renderDoor(w, r, http.StatusUnprocessableEntity, doorData{hostCtx: hc, Query: q, Error: msg, ErrorID: id}, 0)
 	default:
 		s.fail(w, err)
 	}

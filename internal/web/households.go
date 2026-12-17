@@ -9,13 +9,14 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/guangyou0716/kenduri/internal/i18n"
 	"github.com/guangyou0716/kenduri/internal/rsvp"
 	"github.com/guangyou0716/kenduri/internal/store"
 )
 
 // hostPost wraps a host-only form post: it needs a session, a same-origin
 // request and the session's CSRF token. The form is parsed for next.
-func (s *Server) hostPost(next func(http.ResponseWriter, *http.Request, string)) http.HandlerFunc {
+func (s *Server) hostPost(next func(http.ResponseWriter, *http.Request, hostCtx)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		sess, ok := s.auth.session(r)
@@ -24,7 +25,7 @@ func (s *Server) hostPost(next func(http.ResponseWriter, *http.Request, string))
 			http.Error(w, "Forbidden", http.StatusForbidden)
 			return
 		}
-		next(w, r, s.auth.csrfToken(sess))
+		next(w, r, s.hostContext(w, r, s.auth.csrfToken(sess)))
 	}
 }
 
@@ -56,10 +57,10 @@ type householdForm struct {
 }
 
 type householdsData struct {
-	Event     rsvp.Event
-	Rows      []guestRow
-	Counts    statusCounts
-	CSRF      string
+	Event  rsvp.Event
+	Rows   []guestRow
+	Counts statusCounts
+	hostCtx
 	Form      householdForm
 	Error     string
 	Notice    string
@@ -67,20 +68,37 @@ type householdsData struct {
 	Sides     []rsvp.Side
 }
 
+// householdMessages maps household rule errors to catalog keys.
 var householdMessages = map[error]string{
-	rsvp.ErrHouseholdName: "Please type a name for the invitation (80 characters at most).",
-	rsvp.ErrSide:          "Please choose a side.",
-	rsvp.ErrMaxPax:        fmt.Sprintf("Number of people must be a whole number from 1 to %d.", rsvp.MaxPaxPerHousehold),
+	rsvp.ErrHouseholdName: "err.hhname",
+	rsvp.ErrSide:          "err.side",
+	rsvp.ErrMaxPax:        "err.maxpax",
 }
 
-// inviteText is the WhatsApp message a host sends with each guest link.
-func inviteText(e rsvp.Event, h rsvp.Household, link string) string {
-	where := ""
-	if e.Venue != "" {
-		where = " at " + e.Venue
+// householdMessage words a household rule error for the host; "" when err
+// is not one of them.
+func householdMessage(p i18n.Printer, err error) string {
+	for known, key := range householdMessages {
+		if errors.Is(err, known) {
+			limit := rsvp.MaxPaxPerHousehold
+			if known == rsvp.ErrHouseholdName {
+				limit = rsvp.MaxHouseholdName
+			}
+			return p.T(key, "max", strconv.Itoa(limit))
+		}
 	}
-	return fmt.Sprintf("Salam & hi %s! You are invited to %s on %s%s (up to %s). Please reply by %s: %s",
-		h.Name, e.Name, e.Date, where, paxText(h.MaxPax), fmtMYT(e.Deadline), link)
+	return ""
+}
+
+// inviteText is the WhatsApp message a host sends with each guest link, in
+// the host's language (the guest page itself follows the guest's language).
+func inviteText(p i18n.Printer, e rsvp.Event, h rsvp.Household, link string) string {
+	key := "invite.text"
+	if e.Venue != "" {
+		key = "invite.venue"
+	}
+	return p.T(key, "name", h.Name, "event", e.Name, "date", p.Date(e.Date), "venue", e.Venue,
+		"pax", p.Pax(h.MaxPax), "deadline", p.DateTime(e.Deadline), "link", link)
 }
 
 // loadGuestList reads the first event and its guest list.
@@ -105,14 +123,14 @@ func (s *Server) loadGuestList(r *http.Request) (rsvp.Event, []rsvp.GuestRow, er
 	return e, rsvp.GuestList(ss, hs, rs), nil
 }
 
-func (s *Server) householdsPage(w http.ResponseWriter, r *http.Request, csrf string) {
-	s.renderHouseholds(w, r, http.StatusOK, householdsData{CSRF: csrf, Form: householdForm{Side: string(rsvp.SideFamily), MaxPax: "2"}})
+func (s *Server) householdsPage(w http.ResponseWriter, r *http.Request, hc hostCtx) {
+	s.renderHouseholds(w, r, http.StatusOK, householdsData{hostCtx: hc, Form: householdForm{Side: string(rsvp.SideFamily), MaxPax: "2"}})
 }
 
 func (s *Server) renderHouseholds(w http.ResponseWriter, r *http.Request, status int, d householdsData) {
 	e, rows, err := s.loadGuestList(r)
 	if errors.Is(err, store.ErrNotFound) {
-		s.render(w, http.StatusOK, "empty.html", d.CSRF)
+		s.render(w, http.StatusOK, "empty.html", d.hostCtx)
 		return
 	}
 	if err != nil {
@@ -125,18 +143,19 @@ func (s *Server) renderHouseholds(w http.ResponseWriter, r *http.Request, status
 	q := r.URL.Query()
 	added, _ := strconv.ParseInt(q.Get("added"), 10, 64)
 	updated, _ := strconv.ParseInt(q.Get("updated"), 10, 64)
+	p := d.P
 	if q.Get("removed") == "1" {
-		d.Notice = "Invitation removed."
+		d.Notice = p.T("guests.removed")
 	}
 	if n, err := strconv.Atoi(q.Get("imported")); err == nil && n > 0 {
-		d.Notice = fmt.Sprintf("Imported %s. Send each household their link below.", plural(n, "invitation"))
+		d.Notice = p.T("guests.imported", "inv", p.N("inv", n))
 	}
 	for _, row := range rows {
 		link := base + "/i/" + row.Household.Code
 		d.Rows = append(d.Rows, guestRow{
 			GuestRow: row,
 			Link:     link,
-			WhatsApp: "https://wa.me/?text=" + strings.ReplaceAll(url.QueryEscape(inviteText(e, row.Household, link)), "+", "%20"),
+			WhatsApp: "https://wa.me/?text=" + strings.ReplaceAll(url.QueryEscape(inviteText(p, e, row.Household, link)), "+", "%20"),
 		})
 		switch row.Status {
 		case rsvp.StatusAttending:
@@ -148,15 +167,15 @@ func (s *Server) renderHouseholds(w http.ResponseWriter, r *http.Request, status
 		}
 		switch id := row.Household.ID; {
 		case added != 0 && id == added:
-			d.Notice = "Added " + row.Household.Name + ". Send them their link below."
+			d.Notice = p.T("guests.added", "name", row.Household.Name)
 		case updated != 0 && id == updated:
-			d.Notice = "Saved changes to " + row.Household.Name + "."
+			d.Notice = p.T("guests.updated", "name", row.Household.Name)
 		}
 	}
 	s.render(w, status, "households.html", d)
 }
 
-func (s *Server) addHousehold(w http.ResponseWriter, r *http.Request, csrf string) {
+func (s *Server) addHousehold(w http.ResponseWriter, r *http.Request, hc hostCtx) {
 	f := householdForm{Name: r.PostForm.Get("name"), Side: r.PostForm.Get("side"), MaxPax: r.PostForm.Get("max_pax")}
 	e, err := s.store.FirstEvent(r.Context())
 	if err != nil {
@@ -177,17 +196,12 @@ func (s *Server) addHousehold(w http.ResponseWriter, r *http.Request, csrf strin
 		http.Redirect(w, r, "/households?added="+strconv.FormatInt(h.ID, 10)+"#h"+strconv.FormatInt(h.ID, 10), http.StatusSeeOther)
 		return
 	}
-	msg := ""
-	for known, m := range householdMessages {
-		if errors.Is(err, known) {
-			msg = m
-		}
-	}
+	msg := householdMessage(hc.P, err)
 	if msg == "" {
 		s.fail(w, err)
 		return
 	}
-	s.renderHouseholds(w, r, http.StatusUnprocessableEntity, householdsData{CSRF: csrf, Form: f, Error: msg})
+	s.renderHouseholds(w, r, http.StatusUnprocessableEntity, householdsData{hostCtx: hc, Form: f, Error: msg})
 }
 
 // csvCell stops spreadsheet apps from running a guest's note or name as a
@@ -200,10 +214,10 @@ func csvCell(v string) string {
 }
 
 // householdsCSV is the guest list for the caterer and for spreadsheets.
-func (s *Server) householdsCSV(w http.ResponseWriter, r *http.Request, _ string) {
+func (s *Server) householdsCSV(w http.ResponseWriter, r *http.Request, hc hostCtx) {
 	e, rows, err := s.loadGuestList(r)
 	if errors.Is(err, store.ErrNotFound) {
-		http.Error(w, "No event yet", http.StatusNotFound)
+		http.Error(w, hc.P.T("empty.title"), http.StatusNotFound)
 		return
 	}
 	if err != nil {

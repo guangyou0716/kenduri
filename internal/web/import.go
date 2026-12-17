@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/guangyou0716/kenduri/internal/i18n"
 	"github.com/guangyou0716/kenduri/internal/rsvp"
 	"github.com/guangyou0716/kenduri/internal/store"
 )
@@ -20,8 +21,8 @@ const (
 )
 
 type importData struct {
-	Event   rsvp.Event
-	CSRF    string
+	Event rsvp.Event
+	hostCtx
 	Error   string
 	Changed bool
 	Preview *rsvp.ImportPreview
@@ -31,27 +32,29 @@ type importData struct {
 	MaxRows int
 }
 
+// importMessages maps whole-file errors to catalog keys.
 var importMessages = map[error]string{
-	rsvp.ErrImportEmpty:    "The file has no households in it.",
-	rsvp.ErrImportTooBig:   "The file is too big. Split it into files of 64 KB or less.",
-	rsvp.ErrImportTooMany:  "The file has more than 500 households. Split it into smaller files.",
-	rsvp.ErrImportEncoding: "The file is not UTF-8 text. In Excel choose Save As → \"CSV UTF-8\".",
-	rsvp.ErrImportHeader:   "The first row must name the columns household, side and invited_pax.",
+	rsvp.ErrImportEmpty:    "import.e.empty",
+	rsvp.ErrImportTooBig:   "import.e.toobig",
+	rsvp.ErrImportTooMany:  "import.e.toomany",
+	rsvp.ErrImportEncoding: "import.e.encoding",
+	rsvp.ErrImportHeader:   "import.e.header",
 }
 
 // importMessage turns a whole-file error into words for the host.
-func importMessage(err error) string {
-	for known, m := range importMessages {
+func importMessage(p i18n.Printer, err error) string {
+	key := "import.e.csv"
+	for known, k := range importMessages {
 		if errors.Is(err, known) {
-			return m
+			key = k
 		}
 	}
-	return "The file could not be read as CSV. Check for a stray quote mark (\") and try again."
+	return p.T(key, "kb", strconv.Itoa(rsvp.MaxImportBytes>>10), "rows", strconv.Itoa(rsvp.MaxImportRows))
 }
 
 // hostImport is hostPost for the import posts: a bigger body limit, multipart
 // for the file upload, and a friendly page when the file is too big.
-func (s *Server) hostImport(limit int64, next func(http.ResponseWriter, *http.Request, string)) http.HandlerFunc {
+func (s *Server) hostImport(limit int64, next func(http.ResponseWriter, *http.Request, hostCtx)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		sess, ok := s.auth.session(r)
@@ -67,7 +70,8 @@ func (s *Server) hostImport(limit int64, next func(http.ResponseWriter, *http.Re
 			err = r.ParseForm()
 		}
 		if mbe := (*http.MaxBytesError)(nil); errors.As(err, &mbe) {
-			s.renderImport(w, r, http.StatusRequestEntityTooLarge, importData{CSRF: s.auth.csrfToken(sess), Error: importMessage(rsvp.ErrImportTooBig)})
+			hc := s.hostContext(w, r, s.auth.csrfToken(sess))
+			s.renderImport(w, r, http.StatusRequestEntityTooLarge, importData{hostCtx: hc, Error: importMessage(hc.P, rsvp.ErrImportTooBig)})
 			return
 		}
 		if err != nil || !s.auth.csrfOK(sess, r.PostForm.Get("csrf")) {
@@ -77,14 +81,14 @@ func (s *Server) hostImport(limit int64, next func(http.ResponseWriter, *http.Re
 		if r.MultipartForm != nil {
 			defer r.MultipartForm.RemoveAll() //nolint:errcheck // temp files only
 		}
-		next(w, r, s.auth.csrfToken(sess))
+		next(w, r, s.hostContext(w, r, s.auth.csrfToken(sess)))
 	}
 }
 
 func (s *Server) renderImport(w http.ResponseWriter, r *http.Request, status int, d importData) {
 	e, err := s.store.FirstEvent(r.Context())
 	if errors.Is(err, store.ErrNotFound) {
-		s.render(w, http.StatusOK, "empty.html", d.CSRF)
+		s.render(w, http.StatusOK, "empty.html", d.hostCtx)
 		return
 	}
 	if err != nil {
@@ -99,8 +103,8 @@ func (s *Server) renderImport(w http.ResponseWriter, r *http.Request, status int
 	s.render(w, status, "import.html", d)
 }
 
-func (s *Server) importPage(w http.ResponseWriter, r *http.Request, csrf string) {
-	s.renderImport(w, r, http.StatusOK, importData{CSRF: csrf})
+func (s *Server) importPage(w http.ResponseWriter, r *http.Request, hc hostCtx) {
+	s.renderImport(w, r, http.StatusOK, importData{hostCtx: hc})
 }
 
 // check parses data against the current guest list. fileErr is a problem
@@ -122,18 +126,10 @@ func (s *Server) check(r *http.Request, data []byte) (e rsvp.Event, p rsvp.Impor
 	return e, p, fileErr, nil
 }
 
-// plural is "1 invitation" / "3 invitations".
-func plural(n int, word string) string {
-	if n == 1 {
-		return "1 " + word
-	}
-	return strconv.Itoa(n) + " " + word + "s"
-}
-
-func (s *Server) importPreview(w http.ResponseWriter, r *http.Request, csrf string) {
+func (s *Server) importPreview(w http.ResponseWriter, r *http.Request, hc hostCtx) {
 	f, _, err := r.FormFile("file")
 	if err != nil {
-		s.renderImport(w, r, http.StatusUnprocessableEntity, importData{CSRF: csrf, Error: "Choose a CSV file first."})
+		s.renderImport(w, r, http.StatusUnprocessableEntity, importData{hostCtx: hc, Error: hc.P.T("import.e.nofile")})
 		return
 	}
 	defer f.Close()
@@ -148,13 +144,13 @@ func (s *Server) importPreview(w http.ResponseWriter, r *http.Request, csrf stri
 		return
 	}
 	if fileErr != nil {
-		s.renderImport(w, r, http.StatusUnprocessableEntity, importData{CSRF: csrf, Error: importMessage(fileErr)})
+		s.renderImport(w, r, http.StatusUnprocessableEntity, importData{hostCtx: hc, Error: importMessage(hc.P, fileErr)})
 		return
 	}
-	s.renderImport(w, r, http.StatusOK, importData{CSRF: csrf, Preview: &p})
+	s.renderImport(w, r, http.StatusOK, importData{hostCtx: hc, Preview: &p})
 }
 
-func (s *Server) importConfirm(w http.ResponseWriter, r *http.Request, csrf string) {
+func (s *Server) importConfirm(w http.ResponseWriter, r *http.Request, hc hostCtx) {
 	rows := []byte(r.PostForm.Get("rows"))
 	e, p, fileErr, err := s.check(r, rows)
 	if err != nil {
@@ -162,19 +158,19 @@ func (s *Server) importConfirm(w http.ResponseWriter, r *http.Request, csrf stri
 		return
 	}
 	if fileErr != nil {
-		s.renderImport(w, r, http.StatusUnprocessableEntity, importData{CSRF: csrf, Error: importMessage(fileErr)})
+		s.renderImport(w, r, http.StatusUnprocessableEntity, importData{hostCtx: hc, Error: importMessage(hc.P, fileErr)})
 		return
 	}
 	// Someone added or renamed a household since the preview: show it again.
 	if p.Ready != len(p.Rows) {
-		s.renderImport(w, r, http.StatusConflict, importData{CSRF: csrf, Preview: &p, Changed: true})
+		s.renderImport(w, r, http.StatusConflict, importData{hostCtx: hc, Preview: &p, Changed: true})
 		return
 	}
 	n, err := s.store.ImportHouseholds(r.Context(), e.ID, p.Households())
 	if errors.Is(err, store.ErrNameTaken) {
 		// Lost a race with another tab between check and import.
 		if _, p, fileErr, err = s.check(r, rows); err == nil && fileErr == nil {
-			s.renderImport(w, r, http.StatusConflict, importData{CSRF: csrf, Preview: &p, Changed: true})
+			s.renderImport(w, r, http.StatusConflict, importData{hostCtx: hc, Preview: &p, Changed: true})
 			return
 		}
 		err = errors.Join(err, fileErr, store.ErrNameTaken)

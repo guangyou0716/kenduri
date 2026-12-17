@@ -1,19 +1,19 @@
-{{template "head" "Import invitations"}}
-{{template "hostnav" .CSRF}}
-<p class="g-links"><a href="/households">← Back to guests</a></p>
-<h1>Import invitations</h1>
-<p class="meta">{{.Event.Name}} · {{.Event.Date}}</p>
+{{$p := .P}}{{template "doc" (.Head.WithTitle ($p.T "import.title"))}}
+{{template "hostnav" .}}
+<p class="g-links"><a href="/households">{{$p.T "back.guests"}}</a></p>
+<h1>{{$p.T "import.title"}}</h1>
+<p class="meta">{{.Event.Name}} · {{$p.Date .Event.Date}}</p>
 {{with .Preview}}
-{{if $.Changed}}<p class="notice err" role="alert" data-testid="changed">The guest list changed since your preview. Check the rows again before importing.</p>{{end}}
+{{if $.Changed}}<p class="notice err" role="alert" data-testid="changed">{{$p.T "import.changed"}}</p>{{end}}
 <section aria-labelledby="check">
-<h2 id="check">Check before importing</h2>
-<p class="notice{{if .Ready}} ok{{else}} err{{end}}" role="status" data-testid="summary">{{plural .Ready "invitation"}} ready to import{{if $.Skipped}} · {{$.Skipped}} {{if eq $.Skipped 1}}row{{else}}rows{{end}} will be skipped{{end}}.</p>
+<h2 id="check">{{$p.T "import.check"}}</h2>
+<p class="notice{{if .Ready}} ok{{else}} err{{end}}" role="status" data-testid="summary">{{if $.Skipped}}{{$p.T "import.summary.sk" "inv" ($p.N "inv" .Ready) "rows" ($p.N "rows" $.Skipped)}}{{else}}{{$p.T "import.summary" "inv" ($p.N "inv" .Ready)}}{{end}}</p>
 <ul class="guests import-rows">
 {{range .Rows}}
 <li data-testid="import-row" class="{{if .Ready}}is-ready{{else}}is-skipped{{end}}">
-<div class="g-head"><strong>{{if .Name}}{{.Name}}{{else}}(no name){{end}}</strong> <span class="badge {{if .Ready}}s-attending{{else}}s-waiting{{end}}">{{if .Ready}}Ready{{else}}Skipped{{end}}</span></div>
-<p class="muted">Line {{.Line}} · {{if .Ready}}{{sideLabel .Household.Side}} · up to {{.Household.MaxPax}}{{else}}side “{{.Side}}” · people “{{.MaxPax}}”{{end}}</p>
-{{with .Problem}}<p class="problem" data-testid="problem">{{.}}</p>{{end}}
+<div class="g-head"><strong>{{if .Name}}{{.Name}}{{else}}{{$p.T "import.noname"}}{{end}}</strong> <span class="badge {{if .Ready}}s-attending{{else}}s-waiting{{end}}">{{if .Ready}}{{$p.T "import.ready"}}{{else}}{{$p.T "import.skipped"}}{{end}}</span></div>
+<p class="muted">{{$p.T "import.line" "n" (print .Line)}} · {{if .Ready}}{{$.Side .Household.Side}} · {{$p.T "upto" "n" (print .Household.MaxPax)}}{{else}}{{$p.T "import.raw" "side" .Side "pax" .MaxPax}}{{end}}</p>
+{{if not .Ready}}<p class="problem" data-testid="problem">{{$.Problem .}}</p>{{end}}
 </li>
 {{end}}
 </ul>
@@ -21,27 +21,27 @@
 <form method="post" action="/households/import/confirm" class="rsvp">
 <input type="hidden" name="csrf" value="{{$.CSRF}}">
 <input type="hidden" name="rows" value="{{$.Payload}}">
-<p class="hint">Each new invitation gets its own guest link. {{if $.Skipped}}Skipped rows are not imported; fix them in your file and import it again later.{{end}}</p>
-<button type="submit">Import {{plural .Ready "invitation"}}</button>
+<p class="hint">{{$p.T "import.hint.new"}}{{if $.Skipped}} {{$p.T "import.hint.sk"}}{{end}}</p>
+<button type="submit">{{$p.T "import.submit" "inv" ($p.N "inv" .Ready)}}</button>
 </form>
 {{end}}
-<p><a href="/households/import">Choose another file</a></p>
+<p><a href="/households/import">{{$p.T "import.another"}}</a></p>
 </section>
 {{else}}
 <section aria-labelledby="upload">
-<h2 id="upload">Upload a spreadsheet</h2>
-<p>Save your guest list from Excel or Google Sheets as a <strong>CSV (UTF-8)</strong> file. The first row names the columns:</p>
-<pre class="sample" aria-label="Example file">household,side,invited_pax
+<h2 id="upload">{{$p.T "import.upload"}}</h2>
+<p>{{$p.T "import.intro"}}</p>
+<pre class="sample" aria-label="{{$p.T "import.sample"}}">household,side,invited_pax
 Keluarga Encik Contoh,groom,4
 Rakan sekerja Puan Demo,bride,2</pre>
-<p class="hint" id="file-hint">Side is bride, groom or family (perempuan, lelaki and keluarga work too). Up to {{.MaxRows}} households and {{.MaxKB}} KB per file. Names already on the guest list are skipped. Nothing is saved until you confirm.</p>
+<p class="hint" id="file-hint">{{$p.T "import.hint" "rows" (print .MaxRows) "kb" (print .MaxKB)}}</p>
 {{with .Error}}<p class="notice err" role="alert" id="file-error" data-testid="error">{{.}}</p>{{end}}
 <form method="post" action="/households/import" enctype="multipart/form-data" class="rsvp" novalidate>
 <input type="hidden" name="csrf" value="{{.CSRF}}">
-<div><label class="field" for="file">CSV file</label>
+<div><label class="field" for="file">{{$p.T "import.file"}}</label>
 <input id="file" name="file" type="file" accept=".csv,text/csv" required aria-describedby="file-hint{{if .Error}} file-error{{end}}"></div>
-<button type="submit">Preview import</button>
+<button type="submit">{{$p.T "import.preview"}}</button>
 </form>
 </section>
 {{end}}
-{{template "foot"}}
+{{template "docfoot" ($p.T "footer")}}

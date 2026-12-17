@@ -1,5 +1,5 @@
-{{template "head" "No event yet"}}
+{{$p := .P}}{{template "doc" (.Head.WithTitle ($p.T "empty.title"))}}
 {{template "hostnav" .}}
-<h1>No event yet</h1>
-<p>Start the server with <code>-seed</code> to load a made-up demo kenduri.</p>
-{{template "foot"}}
+<h1>{{$p.T "empty.title"}}</h1>
+<p>{{$p.T "empty.pre"}} <code>-seed</code> {{$p.T "empty.post"}}</p>
+{{template "docfoot" ($p.T "footer")}}

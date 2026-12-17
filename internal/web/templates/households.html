@@ -1,39 +1,39 @@
-{{template "head" "Guests"}}
-{{template "hostnav" .CSRF}}
-<h1>Guests</h1>
-<p class="meta">{{.Event.Name}} · {{.Event.Date}}</p>
-<p class="meta" data-testid="counts">{{.Counts.Attending}} coming · {{.Counts.Declined}} not coming · {{.Counts.Waiting}} not replied</p>
+{{$p := .P}}{{template "doc" (.Head.WithTitle ($p.T "guests.title"))}}
+{{template "hostnav" .}}
+<h1>{{$p.T "guests.title"}}</h1>
+<p class="meta">{{.Event.Name}} · {{$p.Date .Event.Date}}</p>
+<p class="meta" data-testid="counts">{{$p.T "guests.counts" "coming" (print .Counts.Attending) "declined" (print .Counts.Declined) "waiting" (print .Counts.Waiting)}}</p>
 {{with .Notice}}<p class="notice ok" role="status" data-testid="notice">{{.}}</p>{{end}}
 
 <section aria-labelledby="add">
-<h2 id="add">Add an invitation</h2>
+<h2 id="add">{{$p.T "guests.add"}}</h2>
 {{with .Error}}<p class="notice err" role="alert" id="add-error" data-testid="error">{{.}}</p>{{end}}
 <form method="post" action="/households" class="rsvp addform" novalidate>
 <input type="hidden" name="csrf" value="{{.CSRF}}">
-<div><label class="field" for="name">Household name</label>
+<div><label class="field" for="name">{{$p.T "form.name"}}</label>
 <input id="name" name="name" type="text" maxlength="80" required value="{{.Form.Name}}" autocomplete="off"{{if .Error}} aria-describedby="add-error"{{end}}></div>
-<div><label class="field" for="side">Side</label>
-<select id="side" name="side">{{$cur := .Form.Side}}{{range .Sides}}<option value="{{.}}"{{if eq (print .) $cur}} selected{{end}}>{{sideLabel .}}</option>{{end}}</select></div>
-<div><label class="field" for="max_pax">Up to how many people</label>
+<div><label class="field" for="side">{{$p.T "form.side"}}</label>
+<select id="side" name="side">{{$cur := .Form.Side}}{{range .Sides}}<option value="{{.}}"{{if eq (print .) $cur}} selected{{end}}>{{$.Side .}}</option>{{end}}</select></div>
+<div><label class="field" for="max_pax">{{$p.T "form.maxpax"}}</label>
 <input id="max_pax" name="max_pax" type="number" inputmode="numeric" min="1" max="{{.MaxPaxCap}}" required value="{{.Form.MaxPax}}"></div>
-<button type="submit">Add invitation</button>
+<button type="submit">{{$p.T "form.add"}}</button>
 </form>
 </section>
 
 <section aria-labelledby="list">
-<h2 id="list">Invitations ({{len .Rows}})</h2>
-<p><a href="/households.csv" download data-testid="csv">Download the guest list (CSV) for the caterer</a></p>
-<p><a href="/households/import" data-testid="import">Import invitations from a spreadsheet (CSV)</a></p>
-<p class="hint">Each link holds a secret code. Send it only to that household.</p>
+<h2 id="list">{{$p.T "guests.list" "n" (print (len .Rows))}}</h2>
+<p><a href="/households.csv" download data-testid="csv">{{$p.T "guests.csv"}}</a></p>
+<p><a href="/households/import" data-testid="import">{{$p.T "guests.import"}}</a></p>
+<p class="hint">{{$p.T "guests.secret"}}</p>
 <ul class="guests">
 {{range .Rows}}
 <li id="h{{.Household.ID}}" data-testid="guest">
-<div class="g-head"><strong>{{.Household.Name}}</strong> <span class="badge s-{{if eq .Status "not replied"}}waiting{{else}}{{.Status}}{{end}}">{{if eq .Status "attending"}}Coming · {{pax .Reply.Pax}}{{else if eq .Status "declined"}}Not coming{{else}}Not replied{{end}}</span></div>
-<p class="muted">{{sideLabel .Household.Side}} · up to {{.Household.MaxPax}}{{with .Session}} · {{.Name}} {{.Starts}}–{{.Ends}}{{end}}</p>
+<div class="g-head"><strong>{{.Household.Name}}</strong> <span class="badge s-{{if eq .Status "not replied"}}waiting{{else}}{{.Status}}{{end}}">{{if eq .Status "attending"}}{{$p.T "status.coming" "pax" ($p.Pax .Reply.Pax)}}{{else if eq .Status "declined"}}{{$p.T "status.notcoming"}}{{else}}{{$p.T "status.waiting"}}{{end}}</span></div>
+<p class="muted">{{$.Side .Household.Side}} · {{$p.T "upto" "n" (print .Household.MaxPax)}}{{with .Session}} · {{.Name}} {{.Starts}}–{{.Ends}}{{end}}</p>
 {{with .Reply.Note}}<p class="note">“{{.}}”</p>{{end}}
-<p class="g-links"><a href="{{.WhatsApp}}" target="_blank" rel="noopener noreferrer">Share on WhatsApp<span class="visually-hidden"> with {{.Household.Name}}</span></a> <a href="{{.Link}}" data-testid="link">Guest page<span class="visually-hidden"> of {{.Household.Name}}</span></a> <a href="/households/{{.Household.ID}}/edit">Edit<span class="visually-hidden"> {{.Household.Name}}</span></a></p>
+<p class="g-links"><a href="{{.WhatsApp}}" target="_blank" rel="noopener noreferrer">{{$p.T "guests.share"}}<span class="visually-hidden"> {{$p.T "guests.share.sr" "name" .Household.Name}}</span></a> <a href="{{.Link}}" data-testid="link">{{$p.T "guests.page"}}<span class="visually-hidden"> {{$p.T "guests.page.sr" "name" .Household.Name}}</span></a> <a href="/households/{{.Household.ID}}/edit">{{$p.T "guests.edit"}}<span class="visually-hidden"> {{.Household.Name}}</span></a></p>
 </li>
-{{else}}<li>No invitations yet.</li>{{end}}
+{{else}}<li>{{$p.T "noinvitations"}}</li>{{end}}
 </ul>
 </section>
-{{template "foot"}}
+{{template "docfoot" ($p.T "footer")}}

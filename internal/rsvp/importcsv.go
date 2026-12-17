@@ -33,8 +33,23 @@ type ImportRow struct {
 	Side      string    // as typed (trimmed)
 	MaxPax    string    // as typed (trimmed)
 	Household Household // filled when Problem is empty
-	Problem   string    // why this row will be skipped; empty when ready
+	Problem   string    // why this row will be skipped (English); empty when ready
+	// ProblemCode names the problem for translation (one of the Problem*
+	// constants); DupLine is the earlier line for ProblemDuplicate.
+	ProblemCode string
+	DupLine     int
 }
+
+// Row problem codes, so the web layer can word them in the host's language.
+const (
+	ProblemFormula   = "formula"
+	ProblemSide      = "side"
+	ProblemName      = "name"
+	ProblemPax       = "pax"
+	ProblemListed    = "listed"
+	ProblemDuplicate = "dup"
+	ProblemOther     = "other"
+)
 
 // Ready reports whether the row will be imported.
 func (r ImportRow) Ready() bool { return r.Problem == "" }
@@ -133,7 +148,10 @@ func ParseHouseholdsCSV(eventID int64, data []byte, existing map[string]bool) (I
 			return ImportPreview{}, ErrImportTooMany
 		}
 		row := ImportRow{Line: line, Name: unguard(cell(rec, "name")), Side: cell(rec, "side"), MaxPax: cell(rec, "pax")}
-		row.Household, row.Problem = checkImportRow(eventID, row, existing, seen)
+		row.Household, row.ProblemCode, row.Problem = checkImportRow(eventID, row, existing, seen)
+		if row.ProblemCode == ProblemDuplicate {
+			row.DupLine = seen[NameKey(row.Name)]
+		}
 		if row.Ready() {
 			seen[NameKey(row.Household.Name)] = line
 			p.Ready++
@@ -155,13 +173,13 @@ func unguard(v string) string {
 	return v
 }
 
-func checkImportRow(eventID int64, row ImportRow, existing map[string]bool, seen map[string]int) (Household, string) {
+func checkImportRow(eventID int64, row ImportRow, existing map[string]bool, seen map[string]int) (Household, string, string) {
 	if row.Name != "" && strings.ContainsRune("=+-@", rune(row.Name[0])) {
-		return Household{}, "Name starts with = + - or @ (a spreadsheet formula). Remove that character."
+		return Household{}, ProblemFormula, "Name starts with = + - or @ (a spreadsheet formula). Remove that character."
 	}
 	side, ok := sideAliases[strings.ToLower(strings.Join(strings.Fields(row.Side), " "))]
 	if !ok && row.Side != "" {
-		return Household{}, "Side must be bride, groom or family."
+		return Household{}, ProblemSide, "Side must be bride, groom or family."
 	}
 	pax, err := strconv.Atoi(row.MaxPax)
 	if err != nil {
@@ -170,22 +188,22 @@ func checkImportRow(eventID int64, row ImportRow, existing map[string]bool, seen
 	h, err := NewHousehold(eventID, row.Name, side, pax)
 	switch {
 	case errors.Is(err, ErrHouseholdName):
-		return Household{}, fmt.Sprintf("Name is missing or longer than %d characters.", MaxHouseholdName)
+		return Household{}, ProblemName, fmt.Sprintf("Name is missing or longer than %d characters.", MaxHouseholdName)
 	case errors.Is(err, ErrSide):
-		return Household{}, "Side must be bride, groom or family."
+		return Household{}, ProblemSide, "Side must be bride, groom or family."
 	case errors.Is(err, ErrMaxPax):
-		return Household{}, fmt.Sprintf("Number of people must be a whole number from 1 to %d.", MaxPaxPerHousehold)
+		return Household{}, ProblemPax, fmt.Sprintf("Number of people must be a whole number from 1 to %d.", MaxPaxPerHousehold)
 	case err != nil:
-		return Household{}, err.Error()
+		return Household{}, ProblemOther, err.Error()
 	}
 	key := NameKey(h.Name)
 	if existing[key] {
-		return Household{}, "Already on the guest list."
+		return Household{}, ProblemListed, "Already on the guest list."
 	}
 	if first, dup := seen[key]; dup {
-		return Household{}, fmt.Sprintf("Same name as line %d.", first)
+		return Household{}, ProblemDuplicate, fmt.Sprintf("Same name as line %d.", first)
 	}
-	return h, ""
+	return h, "", ""
 }
 
 // EncodeImport writes ready households as a small CSV (household, side,

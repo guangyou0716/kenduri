@@ -61,15 +61,23 @@ Early MVP: increments 1-3 of 4 and the first part of 4 (door check-in). Working 
   household is read, the limit checked and the count saved in one transaction; editing an invitation cannot lower
   its limit below the people already checked in, and removing it removes its check-in. Codes are not printed on
   the door page. Host-only with the CSRF token, like every host form.
-- The guest page (`/i/{code}`, including its errors and the not-found page) is in English, Bahasa Melayu and
-  Simplified Chinese. A small switcher at the top sets `?lang=en|ms|zh`, which is remembered in a cookie for a year;
+- Every page, for guests and for the host, is in English, Bahasa Melayu and Simplified Chinese: the guest page
+  (`/i/{code}`, its errors and the not-found page) and the host's sign-in, dashboard, guest list (add, edit,
+  remove), CSV import (upload, preview, confirm) and door check-in, including every error and notice. A small switcher at the top sets `?lang=en|ms|zh`, which is remembered in a cookie for a year;
   without a choice the browser's `Accept-Language` decides, falling back to English. The page's `html lang` is
   `en`, `ms` or `zh-Hans`, dates are written the local way (`Sabtu, 13 Mac 2027`, `2027年3月13日 星期六`), and the
   form carries the language so the reply and its errors stay in it even without cookies. Messages live in a small
-  Go catalog (`internal/i18n`); a test fails if any language misses a key or a `{placeholder}`. Host pages are still
-  English only. Event, venue and session names are shown as the host typed them.
+  Go catalog (`internal/i18n`); a test fails if any language misses a key or a `{placeholder}`, or if a template
+  uses a key the catalog does not have. On host pages the switcher keeps the current page and search (a door search
+  for "pak long" stays on screen), and the language is remembered in the same cookie, so form errors come back in
+  it. The WhatsApp invite text follows the host's language; the guest page itself follows the guest's own browser
+  or choice. Event, venue, session and household names are shown as the host typed them.
+- Kept in English on purpose: the CSV export's column headers and values (`household,side,invited_pax,status,...`,
+  `bride` / `groom` / `family`, `attending` / `declined`), so spreadsheets, caterers' templates and re-imports keep
+  working whatever language the host uses (the importer also accepts `nama`, `pihak` and `perempuan` / `lelaki` /
+  `keluarga`); plain-text technical answers such as `Forbidden` (a failed CSRF check) and the 500 message.
 
-Not built yet (planned): HTMX partial updates, BM/中文 for the host pages. The server listens on `127.0.0.1` by default. To let other machines
+Not built yet (planned): HTMX partial updates. The server listens on `127.0.0.1` by default. To let other machines
 reach it, serve it over HTTPS (for example behind a reverse proxy) and pass `-secure-cookie`.
 
 | Host sign-in (phone) | Guest list (phone) | Edit invitation (phone) | Import preview (phone) |
@@ -79,6 +87,10 @@ reach it, serve it over HTTPS (for example behind a reverse proxy) and pass `-se
 | Guest page in Bahasa Melayu (phone) | Guest page in 中文 (phone) |
 | :---: | :---: |
 | ![Guest RSVP page in Bahasa Melayu with the language switcher](docs/guest-ms-mobile.png) | ![Guest RSVP page in Simplified Chinese with the language switcher](docs/guest-zh-mobile.png) |
+
+| Host dashboard in Bahasa Melayu (phone) | Door check-in in 中文 (phone) |
+| :---: | :---: |
+| ![Host dashboard in Bahasa Melayu: headcount, sessions with places left, attending by side](docs/dashboard-ms-mobile.png) | ![Door check-in page in Simplified Chinese after checking in a household found by search](docs/checkin-zh-mobile.png) |
 
 | Door check-in (phone) | After a check-in |
 | :---: | :---: |
@@ -152,7 +164,8 @@ across a new container.
 
 `e2e/` drives the real server in Chromium at 390 px (phone) and 1280 px (desktop): guest reply (including a
 full session), host sign-in and sign-out, add / edit / remove an invitation, CSV import (errors, preview,
-confirm, re-import) and door check-in. Every page checked must have 0 axe violations, no horizontal scrolling,
+confirm, re-import), door check-in, and the host flows in Bahasa Melayu and 中文 (sign-in error, add error,
+remove without the tick box, import preview, check-in and its out-of-range error). Every page checked must have 0 axe violations, no horizontal scrolling,
 touch targets at least 44 px tall, and the test fails on any console error (the deliberate 409/422 answers are
 the only exceptions).
 

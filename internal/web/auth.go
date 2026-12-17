@@ -174,6 +174,7 @@ func sameOrigin(r *http.Request) bool {
 }
 
 type loginData struct {
+	hostCtx
 	Error string
 }
 
@@ -182,7 +183,7 @@ func (s *Server) loginPage(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/", http.StatusSeeOther)
 		return
 	}
-	s.render(w, http.StatusOK, "login.html", loginData{})
+	s.render(w, http.StatusOK, "login.html", loginData{hostCtx: s.hostContext(w, r, "")})
 }
 
 func (s *Server) loginSubmit(w http.ResponseWriter, r *http.Request) {
@@ -195,15 +196,16 @@ func (s *Server) loginSubmit(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Bad request", http.StatusBadRequest)
 		return
 	}
+	hc := s.hostContext(w, r, "")
 	if s.auth.tooManyFailures() {
 		w.Header().Set("Retry-After", strconv.Itoa(int(failureWindow.Seconds())))
-		s.render(w, http.StatusTooManyRequests, "login.html", loginData{Error: "Too many wrong passwords. Wait a minute and try again."})
+		s.render(w, http.StatusTooManyRequests, "login.html", loginData{hostCtx: hc, Error: hc.P.T("login.err.locked")})
 		return
 	}
 	if !s.auth.passwordOK(r.PostForm.Get("password")) {
 		s.auth.recordFailure()
 		s.log.Warn("host sign-in failed")
-		s.render(w, http.StatusUnprocessableEntity, "login.html", loginData{Error: "That password is not right."})
+		s.render(w, http.StatusUnprocessableEntity, "login.html", loginData{hostCtx: hc, Error: hc.P.T("login.err.wrong")})
 		return
 	}
 	v, exp := s.auth.newSession()
@@ -224,7 +226,7 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
 }
 
 // host wraps a host-only GET page: signed-out visitors go to the sign-in page.
-func (s *Server) host(next func(http.ResponseWriter, *http.Request, string)) http.HandlerFunc {
+func (s *Server) host(next func(http.ResponseWriter, *http.Request, hostCtx)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		sess, ok := s.auth.session(r)
@@ -232,6 +234,6 @@ func (s *Server) host(next func(http.ResponseWriter, *http.Request, string)) htt
 			http.Redirect(w, r, "/login", http.StatusSeeOther)
 			return
 		}
-		next(w, r, s.auth.csrfToken(sess))
+		next(w, r, s.hostContext(w, r, s.auth.csrfToken(sess)))
 	}
 }

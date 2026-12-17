@@ -47,6 +47,8 @@ jobs:
           curl -fsS -b "$RUNNER_TEMP/jar" -o "$RUNNER_TEMP/guests.csv" http://127.0.0.1:8099/households.csv
           grep -q "household,side,invited_pax" "$RUNNER_TEMP/guests.csv"
           curl -fsS -b "$RUNNER_TEMP/jar" http://127.0.0.1:8099/checkin | grep -q "Door check-in"
+          curl -fsS -b "$RUNNER_TEMP/jar" "http://127.0.0.1:8099/checkin?lang=ms" | grep -q "Daftar masuk di pintu"
+          curl -fsS -b "$RUNNER_TEMP/jar" -H "Accept-Language: zh-CN" http://127.0.0.1:8099/households | grep -q "宾客名单"
           curl -sS -o /dev/null -w "%{http_code}" http://127.0.0.1:8099/households.csv | grep -q 303
           link="$(./bin/kenduri -db "$RUNNER_TEMP/smoke.db" -links http://127.0.0.1:8099 | grep "Surau committee" | cut -f2)"
           curl -fsS "$link" | grep -q "Invitation for"
